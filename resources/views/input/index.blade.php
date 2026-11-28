@@ -1625,11 +1625,11 @@ function autoConvertEggKg(kgInputId, petiInputId) {
     if (!kgEl || !petiEl) return;
     
     let kgVal = parseFloat(kgEl.value) || 0;
-    if (kgVal >= 10) {
-        const extraPeti = Math.floor(kgVal / 10);
+    if (kgVal >= {{ (float) \App\Models\Setting::getBeratPeti() }}) {
+        const extraPeti = Math.floor(kgVal / {{ (float) \App\Models\Setting::getBeratPeti() }});
         const currentPeti = parseInt(petiEl.value || 0, 10);
         petiEl.value = currentPeti + extraPeti;
-        const remainderKg = Math.round((kgVal - (extraPeti * 10)) * 10) / 10;
+        const remainderKg = Math.round((kgVal - (extraPeti * {{ (float) \App\Models\Setting::getBeratPeti() }})) * 10) / 10;
         kgEl.value = remainderKg > 0 ? remainderKg : '';
     }
 }
@@ -1655,8 +1655,8 @@ function calcPakan() {
     const pagiKg = (stdBlokKg * 0.40).toFixed(1);
     const soreKg = (stdBlokKg * 0.60).toFixed(1);
 
-    const karung = Math.floor(stdBlokKg / 50);
-    const sisaKg = (stdBlokKg % 50).toFixed(1);
+    const karung = Math.floor(stdBlokKg / {{ \App\Models\Setting::getKgPerKarung() }});
+    const sisaKg = (stdBlokKg % {{ \App\Models\Setting::getKgPerKarung() }}).toFixed(1);
     
     let standarStr = stdBlokKg.toFixed(1).replace('.', ',') + ' Kg';
     standarStr += ` (${karung} Karung + ${sisaKg.replace('.', ',')} Kg)`;

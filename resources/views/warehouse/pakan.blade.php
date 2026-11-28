@@ -978,7 +978,7 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Satuan *</label>
                     <select name="unit" id="modalPakanUnitSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white font-medium">
-                        <option value="Karung" selected>Karung / Sak (50 Kg)</option>
+                        <option value="Karung" selected>Karung / Sak ({{ rtrim(rtrim(number_format(\App\Models\Setting::getKgPerKarung(), 1, ".", ""), "0"), ".") }} Kg)</option>
                         <option value="Kg">Kg (Kilogram)</option>
                         <option value="Ton">Ton (1.000 Kg)</option>
                     </select>
@@ -1096,7 +1096,7 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Satuan *</label>
                     <select name="unit" id="editPakanGudangUnit" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white font-medium">
-                        <option value="Karung">Karung / Sak (50 Kg)</option>
+                        <option value="Karung">Karung / Sak ({{ rtrim(rtrim(number_format(\App\Models\Setting::getKgPerKarung(), 1, ".", ""), "0"), ".") }} Kg)</option>
                         <option value="Kg">Kg (Kilogram)</option>
                         <option value="Ton">Ton (1.000 Kg)</option>
                     </select>

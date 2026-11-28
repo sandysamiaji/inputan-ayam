@@ -265,7 +265,7 @@ class WarehouseController extends Controller
             $feedSalesDay = $salesListDay->where('category', 'pakan');
             $feedKarungSold = (float) $feedSalesDay->where('unit', 'Karung')->sum('total_qty');
             $feedKgSold = (float) $feedSalesDay->where('unit', 'Kg')->sum('total_qty');
-            $feedSoldTotalKg = ($feedKarungSold * 50) + $feedKgSold;
+            $feedSoldTotalKg = ($feedKarungSold * \App\Models\Setting::getKgPerKarung()) + $feedKgSold;
 
             $feedTotalKeluarKg = $feedKonsumsiKg + $feedSoldTotalKg + $feedManualKeluarKg;
 
@@ -292,10 +292,10 @@ class WarehouseController extends Controller
             $chartObatTotalKeluar[] = round($obatTotalKeluarDay, 1);
 
             // 4. Semua Aliran Barang (Overview Gabungan)
-            $allMasuk = $eggMasukPeti + round($feedMasukKg / 50, 1) + $obatMasukDay;
-            $allDigunakan = $eggRusakPeti + round($feedKonsumsiKg / 50, 1) + $obatKonsumsiDay;
-            $allKeluar = $eggTotalKeluarPeti + round($feedTotalKeluarKg / 50, 1) + $obatTotalKeluarDay;
-            $allTerjual = $eggTotalSoldPeti + round($feedSoldTotalKg / 50, 1);
+            $allMasuk = $eggMasukPeti + round($feedMasukKg / \App\Models\Setting::getKgPerKarung(), 1) + $obatMasukDay;
+            $allDigunakan = $eggRusakPeti + round($feedKonsumsiKg / \App\Models\Setting::getKgPerKarung(), 1) + $obatKonsumsiDay;
+            $allKeluar = $eggTotalKeluarPeti + round($feedTotalKeluarKg / \App\Models\Setting::getKgPerKarung(), 1) + $obatTotalKeluarDay;
+            $allTerjual = $eggTotalSoldPeti + round($feedSoldTotalKg / \App\Models\Setting::getKgPerKarung(), 1);
 
             $chartAllMasuk[] = round($allMasuk, 1);
             $chartAllDigunakan[] = round($allDigunakan, 1);
@@ -330,7 +330,7 @@ class WarehouseController extends Controller
             'pakan_konsumsi' => $pakanConsumptionKg,
             'pakan_terjual' => (int) $pakanKarungSold,
             'pakan_terjual_kg' => (float) $pakanKgSold,
-            'pakan_terjual_total_kg' => round(($pakanKarungSold * 50) + $pakanKgSold, 1),
+            'pakan_terjual_total_kg' => round(($pakanKarungSold * \App\Models\Setting::getKgPerKarung()) + $pakanKgSold, 1),
             'obat_masuk' => $obatMasuk,
             'obat_konsumsi' => $obatKeluar,
         ];
@@ -522,7 +522,7 @@ class WarehouseController extends Controller
         $displayPakanKonsumsi = $pakanConsumptionKg;
         $displayPakanTerjual = (int) $pakanKarungSold;
         $displayPakanTerjualKg = (float) $pakanKgSold;
-        $displayPakanTerjualTotalKg = round(($pakanKarungSold * 50) + $pakanKgSold, 1);
+        $displayPakanTerjualTotalKg = round(($pakanKarungSold * \App\Models\Setting::getKgPerKarung()) + $pakanKgSold, 1);
         $displayPakanTerjualFormatted = number_format((int) $pakanKarungSold, 0, ',', '.') . ' Karung' . ($pakanKgSold > 0 ? ' & ' . number_format($pakanKgSold, 1, ',', '.') . ' Kg' : '');
 
         $displayObatMasuk = $obatMasuk;
@@ -1733,10 +1733,10 @@ class WarehouseController extends Controller
 
             // Normalisasi 10 kg = 1 Peti & Peti selalu bilangan bulat (tanpa koma)
             $ep->crates_count = (int) round($ep->crates_count);
-            if ($ep->weight_kg !== null && $ep->weight_kg >= 10) {
-                $extraP = (int) floor($ep->weight_kg / 10);
+            if ($ep->weight_kg !== null && $ep->weight_kg >= \App\Models\Setting::getBeratPeti()) {
+                $extraP = (int) floor($ep->weight_kg / \App\Models\Setting::getBeratPeti());
                 $ep->crates_count += $extraP;
-                $remKg = round($ep->weight_kg - ($extraP * 10), 1);
+                $remKg = round($ep->weight_kg - ($extraP * \App\Models\Setting::getBeratPeti()), 1);
                 $ep->weight_kg = $remKg > 0 ? $remKg : null;
             } elseif ($ep->weight_kg !== null) {
                 $ep->weight_kg = round($ep->weight_kg, 1);

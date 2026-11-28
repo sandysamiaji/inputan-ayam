@@ -465,10 +465,10 @@ class DashboardController extends Controller
             $coopProds = $eggProdRecords->where('coop_id', $c->id);
             $cKgRaw = (float) $coopProds->sum('weight_kg');
             $cPetiRaw = (int) round($coopProds->sum('crates_count'));
-            if ($cKgRaw >= 10) {
-                $extraP = (int) floor($cKgRaw / 10);
+            if ($cKgRaw >= \App\Models\Setting::getBeratPeti()) {
+                $extraP = (int) floor($cKgRaw / \App\Models\Setting::getBeratPeti());
                 $cPetiRaw += $extraP;
-                $cKgRaw = round($cKgRaw - ($extraP * 10), 1);
+                $cKgRaw = round($cKgRaw - ($extraP * \App\Models\Setting::getBeratPeti()), 1);
             } else {
                 $cKgRaw = round($cKgRaw, 1);
             }
@@ -747,10 +747,10 @@ class DashboardController extends Controller
 
         // Aturan Konversi: Peti selalu bulat (tanpa koma), setiap 10 kg otomatis menjadi 1 Peti
         $cratesCount = (int) round($cratesCount);
-        if ($weightKg !== null && $weightKg >= 10) {
-            $extraPeti = (int) floor($weightKg / 10);
+        if ($weightKg !== null && $weightKg >= \App\Models\Setting::getBeratPeti()) {
+            $extraPeti = (int) floor($weightKg / \App\Models\Setting::getBeratPeti());
             $cratesCount += $extraPeti;
-            $weightKg = round($weightKg - ($extraPeti * 10), 1);
+            $weightKg = round($weightKg - ($extraPeti * \App\Models\Setting::getBeratPeti()), 1);
             if ($weightKg <= 0) {
                 $weightKg = null;
             }

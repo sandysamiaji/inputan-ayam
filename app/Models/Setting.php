@@ -30,6 +30,16 @@ class Setting extends Model
     }
 
     /**
+     * Berat 1 peti (kg) = Master Data > Parameter Umum (key: default_weight_per_peti).
+     * Dipakai gudang untuk konversi kg <-> peti. Fallback 10 hanya jika baris setting tidak ada.
+     */
+    public static function getBeratPeti(): float
+    {
+        $kg = static::getFloat('default_weight_per_peti', 10.0);
+        return $kg > 0 ? $kg : 10.0;
+    }
+
+    /**
      * Ambil nilai integer
      */
     public static function getInt(string $key, int $default = 0): int

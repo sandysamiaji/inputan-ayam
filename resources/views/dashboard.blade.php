@@ -202,9 +202,9 @@
                         $cNormPeti = (int) round($totalEggCrates);
                         // Bulatkan dulu agar 9,96 kg (tampil "10 kg") tetap naik jadi 1 Peti
                         $cNormKg = round((float) $totalEggKg, 1);
-                        $extraP = (int) floor($cNormKg / 10);
+                        $extraP = (int) floor($cNormKg / \App\Models\Setting::getBeratPeti());
                         $cNormPeti += $extraP;
-                        $cNormKg = round($cNormKg - ($extraP * 10), 1);
+                        $cNormKg = round($cNormKg - ($extraP * \App\Models\Setting::getBeratPeti()), 1);
                         $cratesStr = number_format($cNormPeti, 0, ',', '.') . ' Peti';
                         $kgStr = $cNormKg > 0 ? ($cNormKg == floor($cNormKg) ? number_format($cNormKg, 0, ',', '.') : number_format($cNormKg, 1, ',', '.')) . ' kg' : '';
                         if ($cNormPeti > 0 && $cNormKg > 0) {
@@ -772,15 +772,15 @@
                                 @php
                                     $eggGram = (!empty($cStd['berat_telur_val']) && $cStd['berat_telur_val'] > 0) ? (float) $cStd['berat_telur_val'] : 60.0;
                                     $estKg = $todayEgg > 0 ? round(($todayEgg * $eggGram) / 1000, 1) : 0;
-                                    $estPeti = (int) floor($estKg / 10);
-                                    $estSisaKg = round($estKg - ($estPeti * 10), 1);
+                                    $estPeti = (int) floor($estKg / \App\Models\Setting::getBeratPeti());
+                                    $estSisaKg = round($estKg - ($estPeti * \App\Models\Setting::getBeratPeti()), 1);
                                     $estPetiText = ($estPeti > 0 ? $estPeti . ' Peti ' : '') . ($estSisaKg > 0 ? ($estPeti > 0 ? '+ ' : '') . number_format($estSisaKg, 1, ',', '.') . ' kg' : ($estPeti == 0 ? '0 kg' : ''));
 
                                     $actPeti = (int) ($coopEggCratesData[$coop->id] ?? 0);
                                     $actKg = (float) ($coopEggKgData[$coop->id] ?? 0);
-                                    $actTotalKg = round(($actPeti * 10) + $actKg, 1);
-                                    $normActPeti = (int) floor($actTotalKg / 10);
-                                    $normActKg = round($actTotalKg - ($normActPeti * 10), 1);
+                                    $actTotalKg = round(($actPeti * \App\Models\Setting::getBeratPeti()) + $actKg, 1);
+                                    $normActPeti = (int) floor($actTotalKg / \App\Models\Setting::getBeratPeti());
+                                    $normActKg = round($actTotalKg - ($normActPeti * \App\Models\Setting::getBeratPeti()), 1);
                                     $actPetiText = ($normActPeti > 0 ? $normActPeti . ' Peti ' : '') . ($normActKg > 0 ? ($normActPeti > 0 ? '+ ' : '') . number_format($normActKg, 1, ',', '.') . ' kg' : ($normActPeti == 0 ? '0 kg' : ''));
 
                                     $eggDiffKg = round($actTotalKg - $estKg, 1);
@@ -2572,11 +2572,11 @@
         if (!kgEl || !petiEl) return;
         
         let kgVal = parseFloat(kgEl.value) || 0;
-        if (kgVal >= 10) {
-            const extraPeti = Math.floor(kgVal / 10);
+        if (kgVal >= {{ (float) \App\Models\Setting::getBeratPeti() }}) {
+            const extraPeti = Math.floor(kgVal / {{ (float) \App\Models\Setting::getBeratPeti() }});
             const currentPeti = parseInt(petiEl.value || 0, 10);
             petiEl.value = currentPeti + extraPeti;
-            const remainderKg = Math.round((kgVal - (extraPeti * 10)) * 10) / 10;
+            const remainderKg = Math.round((kgVal - (extraPeti * {{ (float) \App\Models\Setting::getBeratPeti() }})) * 10) / 10;
             kgEl.value = remainderKg > 0 ? remainderKg : '';
         }
     }

@@ -15,6 +15,7 @@ class OutboundIntegrationService
      */
     public static function getEggOutboundSummary($startDate = null, $endDate = null)
     {
+        $kgPerPeti = \App\Models\Setting::getBeratPeti(); // 1 peti = Parameter Umum (Master Data)
         $queryPeti = DB::table('sale_items')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
             ->where('sales.category', 'telur')
@@ -38,6 +39,56 @@ class OutboundIntegrationService
         $kgSold = (float) $queryKg->sum('sale_items.quantity');
         $totalRevenue = (float) $queryRevenue->sum('sales.total_amount');
         $transactionCount = (int) $queryRevenue->count();
+
+        // === Stok keluar akibat PERJALANAN ===
+        // Telur yang dibawa perjalanan langsung mengurangi stok gudang (tanpa menunggu laku).
+        // Telur yang dikembalikan (peti_returned/kiloan_returned) dihitung masuk lagi ke gudang.
+        // Penjualan yang terhubung ke perjalanan seperti itu TIDAK dihitung lagi agar tidak ganda.
+        $tripOutPeti = 0.0;
+        $tripOutKg = 0.0;
+        $stockSoldPeti = $petiSold;
+        $stockSoldKg = $kgSold;
+        if (\Illuminate\Support\Facades\Schema::hasTable('trips')
+            && \Illuminate\Support\Facades\Schema::hasColumn('trips', 'initial_peti')
+            && \Illuminate\Support\Facades\Schema::hasColumn('sales', 'trip_id')) {
+            // Hanya perjalanan AKTIF atau yang diselesaikan dengan form baru (punya finished_at, jumlah
+            // dikembalikan wajib & tervalidasi). Perjalanan lama (finished_at kosong) dihitung via penjualan
+            // seperti semula, karena kolom dikembalikan-nya 0 dan tidak bisa dipercaya.
+            $hasFinishedAt = \Illuminate\Support\Facades\Schema::hasColumn('trips', 'finished_at');
+            $tripScope = function ($q) use ($hasFinishedAt) {
+                $q->where(function ($w) {
+                    $w->where('initial_peti', '>', 0)->orWhere('initial_kg', '>', 0);
+                })->where(function ($w) use ($hasFinishedAt) {
+                    $w->where('status', 'active');
+                    if ($hasFinishedAt) {
+                        $w->orWhereNotNull('finished_at');
+                    }
+                });
+            };
+            $tripQ = DB::table('trips')->where($tripScope);
+            if ($startDate && $endDate) {
+                $tripQ->whereBetween('date', [$startDate, $endDate]);
+            }
+            $tripOutPeti = (float) (clone $tripQ)->selectRaw('COALESCE(SUM(initial_peti - COALESCE(peti_returned, 0)), 0) as v')->value('v');
+            $tripOutKg = (float) (clone $tripQ)->selectRaw('COALESCE(SUM(initial_kg - COALESCE(kiloan_returned, 0)), 0) as v')->value('v');
+
+            // Penjualan di luar perjalanan yang sudah dihitung via trips (stand, pusat, trip lama tanpa data bawaan)
+            $notInTrip = function ($q) use ($tripScope) {
+                $q->whereNull('sales.trip_id')->orWhereNotIn('sales.trip_id', function ($sub) use ($tripScope) {
+                    $sub->select('id')->from('trips')->where($tripScope);
+                });
+            };
+            $sp = DB::table('sale_items')->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+                ->where('sales.category', 'telur')->where('sale_items.unit', 'Peti')->where($notInTrip);
+            $sk = DB::table('sale_items')->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+                ->where('sales.category', 'telur')->where('sale_items.unit', 'Kg')->where($notInTrip);
+            if ($startDate && $endDate) {
+                $sp->whereBetween('sales.date', [$startDate, $endDate]);
+                $sk->whereBetween('sales.date', [$startDate, $endDate]);
+            }
+            $stockSoldPeti = (float) $sp->sum('sale_items.quantity');
+            $stockSoldKg = (float) $sk->sum('sale_items.quantity');
+        }
 
         // Mutasi keluar manual farm_stocks jika ada (Peti & Kg terpisah)
         $manualKeluarPetiQuery = FarmStock::where('category', 'telur')->where('type', 'keluar')->where(function ($q) {
@@ -117,10 +168,10 @@ class OutboundIntegrationService
         $farmStockMasukKg = (float) $farmStockMasukKgQuery->sum('quantity');
 
         // Normalisasi Penjualan (10 kg = 1 Peti, Peti bilangan bulat)
-        if ($kgSold >= 10) {
-            $extraSoldPeti = (int) floor($kgSold / 10);
+        if ($kgSold >= $kgPerPeti) {
+            $extraSoldPeti = (int) floor($kgSold / $kgPerPeti);
             $petiSold = (int) round($petiSold + $extraSoldPeti);
-            $kgSold = round($kgSold - ($extraSoldPeti * 10), 1);
+            $kgSold = round($kgSold - ($extraSoldPeti * $kgPerPeti), 1);
         } else {
             $petiSold = (int) round($petiSold);
             $kgSold = round($kgSold, 1);
@@ -129,10 +180,10 @@ class OutboundIntegrationService
         // Normalisasi Telur Rusak (10 kg = 1 Peti, Peti selalu bilangan bulat tanpa koma)
         $rawBrokenPeti = (float) $manualKeluarPeti;
         $rawBrokenKg = (float) ($manualKeluarKg + $brokenEggsToKg);
-        if ($rawBrokenKg >= 10) {
-            $extraBrokenPeti = (int) floor($rawBrokenKg / 10);
+        if ($rawBrokenKg >= $kgPerPeti) {
+            $extraBrokenPeti = (int) floor($rawBrokenKg / $kgPerPeti);
             $totalBrokenPeti = (int) round($rawBrokenPeti + $extraBrokenPeti);
-            $totalBrokenKg = round($rawBrokenKg - ($extraBrokenPeti * 10), 1);
+            $totalBrokenKg = round($rawBrokenKg - ($extraBrokenPeti * $kgPerPeti), 1);
         } else {
             $totalBrokenPeti = (int) round($rawBrokenPeti);
             $totalBrokenKg = round($rawBrokenKg, 1);
@@ -143,10 +194,10 @@ class OutboundIntegrationService
         $rawMasukKg = (float) ($totalProducedWeightKg + $farmStockMasukKg);
         // Koreksi sinkron gudang (Master > Pengaturan), hanya untuk stok keseluruhan (bukan per periode)
         if (!($startDate && $endDate)) $rawMasukKg += \App\Models\Setting::getFloat('koreksi_stok_telur_kg', 12.0);
-        if ($rawMasukKg >= 10) {
-            $extraMasukPeti = (int) floor($rawMasukKg / 10);
+        if ($rawMasukKg >= $kgPerPeti) {
+            $extraMasukPeti = (int) floor($rawMasukKg / $kgPerPeti);
             $totalMasukPeti = (int) round($rawMasukPeti + $extraMasukPeti);
-            $totalMasukKg = round($rawMasukKg - ($extraMasukPeti * 10), 1);
+            $totalMasukKg = round($rawMasukKg - ($extraMasukPeti * $kgPerPeti), 1);
         } else {
             $totalMasukPeti = (int) round($rawMasukPeti);
             $totalMasukKg = round($rawMasukKg, 1);
@@ -154,12 +205,12 @@ class OutboundIntegrationService
 
         // Total telur keluar bersih (10 kg = 1 Peti, Peti bilangan bulat)
         // Menggabungkan Penjualan + Telur Rusak
-        $rawKeluarPeti = (float) ($petiSold + $manualKeluarPeti);
-        $rawKeluarKg = (float) ($kgSold + $manualKeluarKg + round($deductBrokenKg, 1));
-        if ($rawKeluarKg >= 10) {
-            $extraKeluarPeti = (int) floor($rawKeluarKg / 10);
+        $rawKeluarPeti = (float) ($stockSoldPeti + $tripOutPeti + $manualKeluarPeti);
+        $rawKeluarKg = (float) ($stockSoldKg + $tripOutKg + $manualKeluarKg + round($deductBrokenKg, 1));
+        if ($rawKeluarKg >= $kgPerPeti) {
+            $extraKeluarPeti = (int) floor($rawKeluarKg / $kgPerPeti);
             $totalKeluarPeti = (int) round($rawKeluarPeti + $extraKeluarPeti);
-            $totalKeluarKg = round($rawKeluarKg - ($extraKeluarPeti * 10), 1);
+            $totalKeluarKg = round($rawKeluarKg - ($extraKeluarPeti * $kgPerPeti), 1);
         } else {
             $totalKeluarPeti = (int) round($rawKeluarPeti);
             $totalKeluarKg = round($rawKeluarKg, 1);
@@ -167,14 +218,14 @@ class OutboundIntegrationService
         $totalKeluarEggs = $totalBrokenEggs;
 
         // Stok saat ini (Peti selalu integer, konversi 10 kg = 1 Peti)
-        $netTotalKg = round((($totalMasukPeti * 10) + $totalMasukKg) - (($totalKeluarPeti * 10) + $totalKeluarKg), 1);
+        $netTotalKg = round((($totalMasukPeti * $kgPerPeti) + $totalMasukKg) - (($totalKeluarPeti * $kgPerPeti) + $totalKeluarKg), 1);
         if ($netTotalKg >= 0) {
-            $currentStockPeti = (int) floor($netTotalKg / 10);
-            $currentStockKgTotal = round($netTotalKg - ($currentStockPeti * 10), 1);
+            $currentStockPeti = (int) floor($netTotalKg / $kgPerPeti);
+            $currentStockKgTotal = round($netTotalKg - ($currentStockPeti * $kgPerPeti), 1);
         } else {
             $absNetKg = abs($netTotalKg);
-            $currentStockPeti = - (int) floor($absNetKg / 10);
-            $currentStockKgTotal = - round($absNetKg - (abs($currentStockPeti) * 10), 1);
+            $currentStockPeti = - (int) floor($absNetKg / $kgPerPeti);
+            $currentStockKgTotal = - round($absNetKg - (abs($currentStockPeti) * $kgPerPeti), 1);
         }
         $currentStockEggs = 0;
 

@@ -237,10 +237,6 @@
 
             <!-- Card 2: Pemakaian Pakan (Emerald - Col 1) -->
             @if(!auth()->check() || auth()->user()->canAccess('dash_card_feed'))
-            @php
-                $dashStokLayer = $feedSummary['current_stock_kg_layer'] ?? 0;
-                $dashStokGrower = $feedSummary['current_stock_kg_grower'] ?? 0;
-            @endphp
             <div class="farm-card p-3 sm:p-3.5 border-l-4 border-l-emerald-600 bg-white flex flex-col justify-between hover:shadow-md transition-all">
                 <div>
                     <div class="flex items-start justify-between gap-2">
@@ -260,9 +256,10 @@
                         <p class="text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-tight mt-0.5 font-mono">
                             {{ number_format($totalFeedKg, 0, ',', '.') }} <span class="text-xs font-bold text-slate-500">Kg</span>
                         </p>
-                        <div class="mt-1 flex items-center justify-between text-[10px] text-slate-600">
-                            <span>Layer: <b class="{{ $dashStokLayer < 0 ? 'text-rose-600' : 'text-emerald-700' }}">{{ number_format($dashStokLayer, 0, ',', '.') }} kg</b></span>
-                            <span>Grower: <b class="{{ $dashStokGrower < 0 ? 'text-rose-600' : 'text-sky-700' }}">{{ number_format($dashStokGrower, 0, ',', '.') }} kg</b></span>
+                        <div class="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-[10px] text-slate-600">
+                            @foreach(($feedSummary['per_jenis'] ?? []) as $fi => $fj)
+                                <span>{{ trim(preg_replace('/^pakan\s+/i', '', $fj['name'])) }}: <b class="{{ $fj['stock_kg'] < 0 ? 'text-rose-600' : \App\Services\OutboundIntegrationService::feedPalette($fi)['val'] }}">{{ number_format($fj['stock_kg'], 0, ',', '.') }} kg</b></span>
+                            @endforeach
                         </div>
                     </div>
                 </div>
@@ -1030,20 +1027,6 @@
                     <!-- Gudang Pakan -->
                     @if(!auth()->check() || auth()->user()->canAccess('dash_widget_feed_stock'))
                     @php
-                        $dashMasukLayer = $feedSummary['purchased_kg_layer'] ?? 0;
-                        $dashMasukLayerKrg = $feedSummary['purchased_karung_layer'] ?? 0;
-                        $dashKeluarLayer = $feedSummary['total_keluar_kg_layer'] ?? 0;
-                        $dashKeluarLayerKrg = $feedSummary['total_keluar_karung_layer'] ?? 0;
-                        $dashStokLayer = $feedSummary['current_stock_kg_layer'] ?? 0;
-                        $dashStokLayerKrg = $feedSummary['current_stock_karung_layer'] ?? 0;
-
-                        $dashMasukGrower = $feedSummary['purchased_kg_grower'] ?? 0;
-                        $dashMasukGrowerKrg = $feedSummary['purchased_karung_grower'] ?? 0;
-                        $dashKeluarGrower = $feedSummary['total_keluar_kg_grower'] ?? 0;
-                        $dashKeluarGrowerKrg = $feedSummary['total_keluar_karung_grower'] ?? 0;
-                        $dashStokGrower = $feedSummary['current_stock_kg_grower'] ?? 0;
-                        $dashStokGrowerKrg = $feedSummary['current_stock_karung_grower'] ?? 0;
-
                         $dashMasukTotal = $feedSummary['purchased_kg'] ?? 0;
                         $dashMasukTotalKrg = $feedSummary['purchased_karung'] ?? 0;
                         $dashKeluarTotal = $feedSummary['total_keluar_kg'] ?? 0;
@@ -1062,63 +1045,35 @@
                             </a>
                         </div>
 
-                        <!-- Card Grid Per Jenis Pakan (Layer vs Grower) -->
+                        <!-- Card Grid Per Jenis Pakan (otomatis dari data master jenis pakan) -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                            <!-- 🌾 PAKAN LAYER -->
-                            <div class="p-2.5 rounded-xl bg-white border border-emerald-200/90 shadow-2xs space-y-1.5">
-                                <div class="flex items-center justify-between pb-1 border-b border-emerald-100">
-                                    <span class="text-[11px] font-black text-emerald-800 flex items-center gap-1">
-                                        🌾 Pakan Layer
-                                    </span>
-                                    <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                        Petelur
-                                    </span>
-                                </div>
-                                <div class="space-y-1 text-[10.5px]">
-                                    <div class="flex justify-between text-slate-600">
-                                        <span>Masuk:</span>
-                                        <b class="text-slate-800">{{ number_format($dashMasukLayer, 0, ',', '.') }} kg <span class="text-[9px] font-normal text-slate-400">({{ \App\Models\Setting::formatKarungKg($dashMasukLayer) }})</span></b>
-                                    </div>
-                                    <div class="flex justify-between text-slate-600">
-                                        <span>Keluar:</span>
-                                        <b class="text-rose-700">{{ number_format($dashKeluarLayer, 0, ',', '.') }} kg <span class="text-[9px] font-normal text-slate-400">({{ \App\Models\Setting::formatKarungKg($dashKeluarLayer) }})</span></b>
-                                    </div>
-                                    <div class="flex justify-between pt-1 border-t border-dashed border-slate-100 font-extrabold text-[11px]">
-                                        <span class="text-slate-700">Sisa Stok Layer:</span>
-                                        <span class="{{ $dashStokLayer < 0 ? 'text-rose-600 font-black' : 'text-emerald-700 font-black' }}">
-                                            {{ number_format($dashStokLayer, 0, ',', '.') }} kg <span class="text-[9px] font-bold text-slate-500">({{ \App\Models\Setting::formatKarungKg($dashStokLayer) }})</span>
+                            @foreach(($feedSummary['per_jenis'] ?? []) as $fi => $fj)
+                                @php $pal = \App\Services\OutboundIntegrationService::feedPalette($fi); @endphp
+                                <!-- 🌾 {{ $fj['name'] }} -->
+                                <div class="p-2.5 rounded-xl bg-white border {{ $pal['border'] }} shadow-2xs space-y-1.5">
+                                    <div class="flex items-center justify-between pb-1 border-b {{ $pal['line'] }}">
+                                        <span class="text-[11px] font-black {{ $pal['title'] }} flex items-center gap-1">
+                                            🌾 {{ $fj['name'] }}
                                         </span>
                                     </div>
-                                </div>
-                            </div>
-
-                            <!-- 🌾 PAKAN GROWER -->
-                            <div class="p-2.5 rounded-xl bg-white border border-sky-200/90 shadow-2xs space-y-1.5">
-                                <div class="flex items-center justify-between pb-1 border-b border-sky-100">
-                                    <span class="text-[11px] font-black text-sky-800 flex items-center gap-1">
-                                        🌾 Pakan Grower
-                                    </span>
-                                    <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 border border-sky-200">
-                                        Remaja/Starter
-                                    </span>
-                                </div>
-                                <div class="space-y-1 text-[10.5px]">
-                                    <div class="flex justify-between text-slate-600">
-                                        <span>Masuk:</span>
-                                        <b class="text-slate-800">{{ number_format($dashMasukGrower, 0, ',', '.') }} kg <span class="text-[9px] font-normal text-slate-400">({{ \App\Models\Setting::formatKarungKg($dashMasukGrower) }})</span></b>
-                                    </div>
-                                    <div class="flex justify-between text-slate-600">
-                                        <span>Keluar:</span>
-                                        <b class="text-rose-700">{{ number_format($dashKeluarGrower, 0, ',', '.') }} kg <span class="text-[9px] font-normal text-slate-400">({{ \App\Models\Setting::formatKarungKg($dashKeluarGrower) }})</span></b>
-                                    </div>
-                                    <div class="flex justify-between pt-1 border-t border-dashed border-slate-100 font-extrabold text-[11px]">
-                                        <span class="text-slate-700">Sisa Stok Grower:</span>
-                                        <span class="{{ $dashStokGrower < 0 ? 'text-rose-600 font-black' : 'text-sky-700 font-black' }}">
-                                            {{ number_format($dashStokGrower, 0, ',', '.') }} kg <span class="text-[9px] font-bold text-slate-500">({{ \App\Models\Setting::formatKarungKg($dashStokGrower) }})</span>
-                                        </span>
+                                    <div class="space-y-1 text-[10.5px]">
+                                        <div class="flex justify-between text-slate-600">
+                                            <span>Masuk:</span>
+                                            <b class="text-slate-800">{{ number_format($fj['purchased_kg'], 0, ',', '.') }} kg <span class="text-[9px] font-normal text-slate-400">({{ \App\Models\Setting::formatKarungKg($fj['purchased_kg']) }})</span></b>
+                                        </div>
+                                        <div class="flex justify-between text-slate-600">
+                                            <span>Keluar:</span>
+                                            <b class="text-rose-700">{{ number_format($fj['total_keluar_kg'], 0, ',', '.') }} kg <span class="text-[9px] font-normal text-slate-400">({{ \App\Models\Setting::formatKarungKg($fj['total_keluar_kg']) }})</span></b>
+                                        </div>
+                                        <div class="flex justify-between pt-1 border-t border-dashed border-slate-100 font-extrabold text-[11px]">
+                                            <span class="text-slate-700">Sisa Stok:</span>
+                                            <span class="{{ $fj['stock_kg'] < 0 ? 'text-rose-600 font-black' : $pal['val'] . ' font-black' }}">
+                                                {{ number_format($fj['stock_kg'], 0, ',', '.') }} kg <span class="text-[9px] font-bold text-slate-500">({{ \App\Models\Setting::formatKarungKg($fj['stock_kg']) }})</span>
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                            @endforeach
                         </div>
 
                         <!-- TOTAL SISA STOK PAKAN GUDANG SAAT INI (HASIL AKHIR / TOTALIN) -->

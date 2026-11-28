@@ -886,12 +886,21 @@ class WarehouseController extends Controller
             // Deteksi jenis pakan dari item_name / notes untuk feed_name field
             $fsItemLower = strtolower($fs->item_name . ' ' . ($fs->notes ?? ''));
             $fsFeedName = null;
-            if (str_contains($fsItemLower, 'grower') || str_contains($fsItemLower, 'pullet')) {
-                $fsFeedName = 'Pakan Grower';
-            } elseif (str_contains($fsItemLower, 'starter')) {
-                $fsFeedName = 'Pakan Starter';
-            } elseif (str_contains($fsItemLower, 'layer')) {
-                $fsFeedName = 'Pakan Layer';
+            // Utamakan nama jenis pakan dari data master (otomatis untuk jenis baru)
+            foreach (\App\Services\OutboundIntegrationService::getFeedTypes() as $ft) {
+                if (str_contains($fsItemLower, strtolower($ft['name']))) {
+                    $fsFeedName = $ft['name'];
+                    break;
+                }
+            }
+            if ($fsFeedName === null) {
+                if (str_contains($fsItemLower, 'grower') || str_contains($fsItemLower, 'pullet')) {
+                    $fsFeedName = 'Pakan Grower';
+                } elseif (str_contains($fsItemLower, 'starter')) {
+                    $fsFeedName = 'Pakan Starter';
+                } elseif (str_contains($fsItemLower, 'layer')) {
+                    $fsFeedName = 'Pakan Layer';
+                }
             }
             $collection->push((object) [
                 'id' => $fs->id,

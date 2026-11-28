@@ -385,30 +385,18 @@
                     @endif
                 </div>
 
-                @php
-                    $stokLayer = $feedSummary['current_stock_kg_layer'] ?? 0;
-                    $stokLayerKrg = $feedSummary['current_stock_karung_layer'] ?? 0;
-                    $stokGrower = $feedSummary['current_stock_kg_grower'] ?? 0;
-                    $stokGrowerKrg = $feedSummary['current_stock_karung_grower'] ?? 0;
-                @endphp
-
-                <!-- Grid 2 Jenis Pakan -->
+                <!-- Grid Per Jenis Pakan (otomatis dari data master jenis pakan) -->
                 <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
-                    <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col justify-between">
-                        <span class="text-[9.5px] font-extrabold text-emerald-800 uppercase tracking-wider block">🌾 Stok Layer</span>
-                        <div class="text-xs sm:text-sm font-black leading-tight mt-1 {{ $stokLayer < 0 ? 'text-rose-600' : 'text-emerald-700' }}">
-                            {{ number_format($stokLayer, 0, ',', '.') }} kg
+                    @foreach(($feedSummary['per_jenis'] ?? []) as $fi => $fj)
+                        @php $pal = \App\Services\OutboundIntegrationService::feedPalette($fi); @endphp
+                        <div class="p-2.5 rounded-xl {{ $pal['soft'] }} border {{ $pal['border'] }} flex flex-col justify-between">
+                            <span class="text-[9.5px] font-extrabold {{ $pal['title'] }} uppercase tracking-wider block">🌾 Stok {{ trim(preg_replace('/^pakan\s+/i', '', $fj['name'])) }}</span>
+                            <div class="text-xs sm:text-sm font-black leading-tight mt-1 {{ $fj['stock_kg'] < 0 ? 'text-rose-600' : $pal['val'] }}">
+                                {{ number_format($fj['stock_kg'], 0, ',', '.') }} kg
+                            </div>
+                            <span class="text-[10px] font-bold {{ $pal['title'] }} opacity-80 mt-0.5 truncate">({{ \App\Models\Setting::formatKarungKg($fj['stock_kg']) }})</span>
                         </div>
-                        <span class="text-[10px] font-bold text-emerald-800/80 mt-0.5 truncate">({{ \App\Models\Setting::formatKarungKg($stokLayer) }})</span>
-                    </div>
-
-                    <div class="p-2.5 rounded-xl bg-sky-50/70 border border-sky-200/80 flex flex-col justify-between">
-                        <span class="text-[9.5px] font-extrabold text-sky-800 uppercase tracking-wider block">🌾 Stok Grower</span>
-                        <div class="text-xs sm:text-sm font-black leading-tight mt-1 {{ $stokGrower < 0 ? 'text-rose-600' : 'text-sky-700' }}">
-                            {{ number_format($stokGrower, 0, ',', '.') }} kg
-                        </div>
-                        <span class="text-[10px] font-bold text-sky-800/80 mt-0.5 truncate">({{ \App\Models\Setting::formatKarungKg($stokGrower) }})</span>
-                    </div>
+                    @endforeach
                 </div>
             </div>
 

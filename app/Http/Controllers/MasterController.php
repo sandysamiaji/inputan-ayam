@@ -509,7 +509,21 @@ class MasterController extends Controller
             'koreksi_stok_pakan' => $this->getSetting('koreksi_stok_pakan', '0'),
         ];
 
-        return view('master.settings', compact('settings', 'systemSettings'));
+        // Koreksi stok pakan per jenis (feed_products). Koreksi lama (tanpa jenis) ditampilkan di jenis Layer pertama
+        // sampai disimpan ulang, supaya angkanya tidak hilang.
+        $feedCorrections = \App\Services\OutboundIntegrationService::getFeedCorrectionList();
+        $legacy = (float) $this->getSetting('koreksi_stok_pakan', 0);
+        if ($legacy != 0.0) {
+            foreach ($feedCorrections as $i => $row) {
+                if ($row['group'] === 'layer') {
+                    $feedCorrections[$i]['kg'] += $legacy;
+                    $feedCorrections[$i]['legacy_included'] = true;
+                    break;
+                }
+            }
+        }
+
+        return view('master.settings', compact('settings', 'systemSettings', 'feedCorrections'));
     }
 
     /**
@@ -526,7 +540,16 @@ class MasterController extends Controller
 
 
         $this->setSetting('koreksi_stok_telur_kg', (string) $parseNum($request->input('koreksi_stok_telur_kg'), 0));
-        $this->setSetting('koreksi_stok_pakan', (string) $parseNum($request->input('koreksi_stok_pakan'), 0));
+        // Koreksi stok pakan per jenis. Koreksi lama (tanpa jenis) dipindah ke per jenis lalu dinolkan.
+        $validIds = array_column(\App\Services\OutboundIntegrationService::getFeedCorrectionList(), 'id');
+        foreach ((array) $request->input('koreksi_pakan', []) as $productId => $val) {
+            if (in_array((int) $productId, $validIds, true)) {
+                $this->setSetting('koreksi_stok_pakan_' . (int) $productId, (string) $parseNum($val, 0));
+            }
+        }
+        if ($request->has('koreksi_pakan')) {
+            $this->setSetting('koreksi_stok_pakan', '0');
+        }
 
         if ($request->input('from_section') === 'pengaturan') {
             return redirect('/master?section=pengaturan#card-pengaturan')->with('success', 'Parameter Pengaturan Sistem berhasil diperbarui!');

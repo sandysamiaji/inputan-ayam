@@ -252,6 +252,189 @@ class OutboundIntegrationService
     }
 
     /**
+     * Kelompok tampilan stok pakan: 'grower' (grower/starter/pullet) atau 'layer' (selain itu).
+     * Aturan sama dengan pengelompokan rincian stok di getFeedOutboundSummary().
+     */
+    public static function feedGroup(?string $name): string
+    {
+        return preg_match('/grower|starter|pullet/i', (string) $name) ? 'grower' : 'layer';
+    }
+
+    /**
+     * Daftar jenis pakan aktif (dari feed_products, dikelola di aplikasi perjalanan) beserta koreksi stoknya (kg).
+     * Key setting koreksi per jenis: koreksi_stok_pakan_{id}. Koreksi lama 'koreksi_stok_pakan' (tanpa jenis)
+     * tetap dihitung dan masuk ke kelompok Layer, agar stok yang sudah disesuaikan tidak berubah.
+     */
+    public static function getFeedCorrectionList(): array
+    {
+        $list = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('feed_products')) {
+            foreach (DB::table('feed_products')->where('is_active', 1)->orderBy('name')->get(['id', 'name']) as $p) {
+                $list[] = [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'group' => self::feedGroup($p->name),
+                    'kg' => \App\Models\Setting::getFloat('koreksi_stok_pakan_' . $p->id, 0.0),
+                ];
+            }
+        }
+        return $list;
+    }
+
+    /**
+     * Total koreksi stok pakan (kg) per kelompok: ['layer' => x, 'grower' => y, 'total' => z]
+     */
+    public static function getFeedCorrectionTotals(): array
+    {
+        $t = ['layer' => 0.0, 'grower' => 0.0];
+        foreach (self::getFeedCorrectionList() as $row) {
+            $t[$row['group']] += $row['kg'];
+        }
+        $t['layer'] += \App\Models\Setting::getFloat('koreksi_stok_pakan', 0.0); // koreksi lama
+        $t['total'] = $t['layer'] + $t['grower'];
+        return $t;
+    }
+
+    /**
+     * Jenis pakan aktif (feed_products) untuk pilihan form & kartu stok.
+     * Tiap item: ['id','name','group'].
+     */
+    public static function getFeedTypes(): array
+    {
+        return array_map(fn ($r) => ['id' => $r['id'], 'name' => $r['name'], 'group' => $r['group']], self::getFeedCorrectionList());
+    }
+
+    /**
+     * Nama jenis pakan untuk pilihan di form gudang: semua jenis aktif di data master,
+     * ditambah Starter/Finisher (varian lama) bila belum ada di master.
+     */
+    public static function getFeedOptionNames(): array
+    {
+        $names = array_column(self::getFeedTypes(), 'name');
+        foreach (['Pakan Starter', 'Pakan Finisher'] as $extra) {
+            if (!in_array(strtolower($extra), array_map('strtolower', $names), true)) {
+                $names[] = $extra;
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * Palet warna kartu stok per jenis pakan (bergilir). Semua kelas ditulis utuh agar terbaca Tailwind.
+     */
+    public static function feedPalette(int $index): array
+    {
+        $p = [
+            ['grad' => 'from-emerald-50', 'soft' => 'bg-emerald-50/70', 'border' => 'border-emerald-200/80', 'line' => 'border-emerald-100', 'title' => 'text-emerald-800', 'val' => 'text-emerald-700', 'chip' => 'bg-emerald-100 text-emerald-700', 'badge' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+            ['grad' => 'from-sky-50', 'soft' => 'bg-sky-50/70', 'border' => 'border-sky-200/80', 'line' => 'border-sky-100', 'title' => 'text-sky-800', 'val' => 'text-sky-700', 'chip' => 'bg-sky-100 text-sky-700', 'badge' => 'bg-sky-50 text-sky-700 border-sky-200'],
+            ['grad' => 'from-amber-50', 'soft' => 'bg-amber-50/70', 'border' => 'border-amber-200/80', 'line' => 'border-amber-100', 'title' => 'text-amber-800', 'val' => 'text-amber-700', 'chip' => 'bg-amber-100 text-amber-700', 'badge' => 'bg-amber-50 text-amber-700 border-amber-200'],
+            ['grad' => 'from-violet-50', 'soft' => 'bg-violet-50/70', 'border' => 'border-violet-200/80', 'line' => 'border-violet-100', 'title' => 'text-violet-800', 'val' => 'text-violet-700', 'chip' => 'bg-violet-100 text-violet-700', 'badge' => 'bg-violet-50 text-violet-700 border-violet-200'],
+            ['grad' => 'from-teal-50', 'soft' => 'bg-teal-50/70', 'border' => 'border-teal-200/80', 'line' => 'border-teal-100', 'title' => 'text-teal-800', 'val' => 'text-teal-700', 'chip' => 'bg-teal-100 text-teal-700', 'badge' => 'bg-teal-50 text-teal-700 border-teal-200'],
+            ['grad' => 'from-orange-50', 'soft' => 'bg-orange-50/70', 'border' => 'border-orange-200/80', 'line' => 'border-orange-100', 'title' => 'text-orange-800', 'val' => 'text-orange-700', 'chip' => 'bg-orange-100 text-orange-700', 'badge' => 'bg-orange-50 text-orange-700 border-orange-200'],
+        ];
+        return $p[$index % count($p)];
+    }
+
+    /**
+     * Rincian stok pakan per jenis. Setiap transaksi (masuk, konsumsi, terjual, keluar manual) dimasukkan ke
+     * jenis yang namanya sama; kalau tidak cocok, ke jenis pertama dalam kelompok yang sama (Layer/Grower),
+     * dan terakhir ke 'Pakan Lainnya'. Total semua jenis sama dengan total gudang.
+     */
+    private static function buildFeedPerType($startDate, $endDate, float $kgPerKarung, \Closure $convertStockToKg): array
+    {
+        $types = self::getFeedCorrectionList();
+        $period = ($startDate && $endDate);
+
+        $zero = ['purchased_kg' => 0.0, 'consumption_kg' => 0.0, 'karung_sold' => 0.0, 'kg_sold' => 0.0, 'manual_keluar_kg' => 0.0, 'correction_kg' => 0.0];
+        $buckets = [];
+        foreach ($types as $t) {
+            $buckets[$t['id']] = ['key' => $t['id'], 'name' => $t['name'], 'group' => $t['group']] + $zero;
+        }
+        $buckets['lainnya'] = ['key' => 'lainnya', 'name' => 'Pakan Lainnya', 'group' => 'layer'] + $zero;
+
+        $resolve = function (?string $raw) use ($types) {
+            $n = strtolower(trim(preg_replace('/^\s*konsumsi pakan:\s*/i', '', (string) $raw)));
+            foreach ($types as $t) {
+                if ($n !== '' && strtolower($t['name']) === $n) return $t['id'];
+            }
+            foreach ($types as $t) {
+                if ($n !== '' && str_contains($n, strtolower($t['name']))) return $t['id'];
+            }
+            $g = self::feedGroup($raw);
+            foreach ($types as $t) {
+                if ($t['group'] === $g) return $t['id'];
+            }
+            return 'lainnya';
+        };
+
+        // Penjualan pakan
+        $sold = DB::table('sale_items')->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+            ->where('sales.category', 'pakan')
+            ->when($period, fn ($q) => $q->whereBetween('sales.date', [$startDate, $endDate]))
+            ->groupBy('sale_items.item_name', 'sale_items.unit')
+            ->selectRaw('sale_items.item_name as name, sale_items.unit as unit, SUM(sale_items.quantity) as qty')->get();
+        foreach ($sold as $r) {
+            $k = $resolve($r->name);
+            if (strtolower($r->unit) === 'karung') $buckets[$k]['karung_sold'] += (float) $r->qty;
+            elseif (strtolower($r->unit) === 'kg') $buckets[$k]['kg_sold'] += (float) $r->qty;
+        }
+
+        // Konsumsi kandang
+        $cons = FeedConsumption::query()
+            ->when($period, fn ($q) => $q->whereBetween('date', [$startDate, $endDate]))
+            ->groupBy('feed_name')->selectRaw('feed_name, SUM(quantity_kg) as kg')->get();
+        foreach ($cons as $r) {
+            $buckets[$resolve($r->feed_name)]['consumption_kg'] += (float) $r->kg;
+        }
+
+        // Pakan masuk (FarmStock)
+        $masuk = FarmStock::whereRaw('LOWER(category) = ?', ['pakan'])->whereRaw('LOWER(type) = ?', ['masuk'])
+            ->when($period, fn ($q) => $q->whereBetween('date', [$startDate, $endDate]))->get();
+        foreach ($masuk as $row) {
+            $buckets[$resolve($row->item_name)]['purchased_kg'] += $convertStockToKg($row);
+        }
+
+        // Keluar manual (di luar konsumsi otomatis)
+        $keluar = FarmStock::whereRaw('LOWER(category) = ?', ['pakan'])->whereRaw('LOWER(type) = ?', ['keluar'])
+            ->where(function ($q) { $q->whereNull('notes')->orWhere('notes', 'not like', '[AUTO-KONSUMSI]%'); })
+            ->when($period, fn ($q) => $q->whereBetween('date', [$startDate, $endDate]))->get();
+        foreach ($keluar as $row) {
+            $buckets[$resolve($row->item_name)]['manual_keluar_kg'] += $convertStockToKg($row);
+        }
+
+        // Koreksi stok (hanya stok keseluruhan, bukan per periode)
+        if (!$period) {
+            foreach ($types as $t) {
+                $buckets[$t['id']]['correction_kg'] += $t['kg'];
+            }
+            $legacy = \App\Models\Setting::getFloat('koreksi_stok_pakan', 0.0); // koreksi lama tanpa jenis -> Layer
+            if ($legacy != 0.0) {
+                $target = 'lainnya';
+                foreach ($types as $t) {
+                    if ($t['group'] === 'layer') { $target = $t['id']; break; }
+                }
+                $buckets[$target]['correction_kg'] += $legacy;
+            }
+        }
+
+        $out = [];
+        foreach ($buckets as $b) {
+            $b['sold_in_kg'] = ($b['karung_sold'] * $kgPerKarung) + $b['kg_sold'];
+            $b['purchased_kg'] += $b['correction_kg'];
+            $b['total_keluar_kg'] = $b['consumption_kg'] + $b['sold_in_kg'] + $b['manual_keluar_kg'];
+            $b['stock_kg'] = round($b['purchased_kg'] - $b['total_keluar_kg'], 1);
+            $b['stock_karung'] = round($b['stock_kg'] / $kgPerKarung, 1);
+            $b['purchased_karung'] = round($b['purchased_kg'] / $kgPerKarung, 1);
+            $b['total_keluar_karung'] = round($b['total_keluar_kg'] / $kgPerKarung, 1);
+            $b['consumption_karung'] = round($b['consumption_kg'] / $kgPerKarung, 1);
+            // 'Pakan Lainnya' hanya tampil kalau ada isinya
+            if ($b['key'] === 'lainnya' && abs($b['purchased_kg']) + abs($b['total_keluar_kg']) < 0.05) continue;
+            $out[] = $b;
+        }
+        return $out;
+    }
+
+    /**
      * Ringkasan Barang Keluar Pakan (Penjualan nochifram + Konsumsi Ayam Kandang)
      */
     public static function getFeedOutboundSummary($startDate = null, $endDate = null)
@@ -311,7 +494,11 @@ class OutboundIntegrationService
         }
         $purchasedKg = (float) $stockMasukQuery->get()->sum($convertStockToKg);
         // Koreksi sinkron gudang (Master > Pengaturan), hanya stok keseluruhan
-        if (!($startDate && $endDate)) $purchasedKg += \App\Models\Setting::getFloat('koreksi_stok_pakan', 0.0);
+        $feedCorr = ['layer' => 0.0, 'grower' => 0.0, 'total' => 0.0];
+        if (!($startDate && $endDate)) {
+            $feedCorr = self::getFeedCorrectionTotals();
+            $purchasedKg += $feedCorr['total'];
+        }
         $purchasedKarung = round($purchasedKg / $kgPerKarung, 1);
 
         // 4. Mutasi manual keluar di FarmStock jika ada
@@ -370,6 +557,7 @@ class OutboundIntegrationService
             ->when($startDate && $endDate, function($q) use ($startDate, $endDate) { $q->whereBetween('date', [$startDate, $endDate]); })
             ->get()
             ->sum($convertStockToKg));
+        $purchasedKgGrower += $feedCorr['grower']; // koreksi jenis grower/starter; sisanya otomatis ke Layer (total - grower)
         $purchasedKarungGrower = round($purchasedKgGrower / $kgPerKarung, 1);
 
         $purchasedKgLayer = max(0, $purchasedKg - $purchasedKgGrower);
@@ -396,7 +584,11 @@ class OutboundIntegrationService
         $currentStockKgLayer = round($purchasedKgLayer - $totalKeluarKgLayer, 1);
         $currentStockKarungLayer = round($currentStockKgLayer / $kgPerKarung, 1);
 
+        // 6. Rincian per JENIS pakan (otomatis dari feed_products: jenis baru langsung ikut)
+        $perJenis = self::buildFeedPerType($startDate, $endDate, $kgPerKarung, $convertStockToKg);
+
         return [
+            'per_jenis' => $perJenis,
             'karung_sold' => $karungSold,
             'kg_sold' => $kgSold,
             'sold_in_kg' => $soldInKg,

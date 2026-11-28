@@ -54,46 +54,27 @@
     </div>
 
     <!-- Rincian Stok Per Jenis Pakan (Pakan Layer & Pakan Grower) -->
-    @php
-        $stokLayer = $feedSummary['current_stock_kg_layer'] ?? 0;
-        $stokLayerKrg = $feedSummary['current_stock_karung_layer'] ?? 0;
-        $stokGrower = $feedSummary['current_stock_kg_grower'] ?? 0;
-        $stokGrowerKrg = $feedSummary['current_stock_karung_grower'] ?? 0;
-
-        $consLayer = $feedSummary['consumption_kg_layer'] ?? 0;
-        $consGrower = $feedSummary['consumption_kg_grower'] ?? 0;
-
-        $soldLayerKrg = $feedSummary['karung_sold_layer'] ?? 0;
-        $soldGrowerKrg = $feedSummary['karung_sold_grower'] ?? 0;
-    @endphp
+    @php $feedPerJenis = $feedSummary['per_jenis'] ?? []; @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <!-- 1. Pakan Layer Card -->
-        <div class="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-white border border-emerald-200/80 shadow-xs flex items-center justify-between">
-            <div class="space-y-0.5">
-                <span class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider block">🌾 Stok Pakan Layer</span>
-                <div class="text-sm sm:text-base font-black {{ $stokLayer < 0 ? 'text-rose-600' : 'text-emerald-700' }}">
-                    {{ number_format($stokLayer, 0, ',', '.') }} kg <span class="text-xs font-bold">({{ \App\Models\Setting::formatKarungKg($stokLayer) }})</span>
+        @foreach($feedPerJenis as $fi => $fj)
+            @php
+                $pal = \App\Services\OutboundIntegrationService::feedPalette($fi);
+                $fjInitial = mb_strtoupper(mb_substr(trim(preg_replace('/^pakan\s+/i', '', $fj['name'])), 0, 1));
+            @endphp
+            <!-- Kartu Jenis Pakan: {{ $fj['name'] }} -->
+            <div class="p-3.5 rounded-2xl bg-gradient-to-br {{ $pal['grad'] }} to-white border {{ $pal['border'] }} shadow-xs flex items-center justify-between">
+                <div class="space-y-0.5">
+                    <span class="text-[10px] font-extrabold {{ $pal['title'] }} uppercase tracking-wider block">🌾 Stok {{ $fj['name'] }}</span>
+                    <div class="text-sm sm:text-base font-black {{ $fj['stock_kg'] < 0 ? 'text-rose-600' : $pal['val'] }}">
+                        {{ number_format($fj['stock_kg'], 0, ',', '.') }} kg <span class="text-xs font-bold">({{ \App\Models\Setting::formatKarungKg($fj['stock_kg']) }})</span>
+                    </div>
+                    <div class="text-[10px] text-slate-500 font-medium">
+                        Konsumsi: <b>{{ number_format($fj['consumption_kg'], 0, ',', '.') }} kg</b> • Terjual: <b>{{ number_format($fj['karung_sold'], 0, ',', '.') }} Krg</b>
+                    </div>
                 </div>
-                <div class="text-[10px] text-slate-500 font-medium">
-                    Konsumsi: <b>{{ number_format($consLayer, 0, ',', '.') }} kg</b> • Terjual: <b>{{ number_format($soldLayerKrg, 0, ',', '.') }} Krg</b>
-                </div>
+                <span class="w-8 h-8 rounded-xl {{ $pal['chip'] }} flex items-center justify-center font-bold text-xs">{{ $fjInitial }}</span>
             </div>
-            <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">L</span>
-        </div>
-
-        <!-- 2. Pakan Grower Card -->
-        <div class="p-3.5 rounded-2xl bg-gradient-to-br from-sky-50 to-white border border-sky-200/80 shadow-xs flex items-center justify-between">
-            <div class="space-y-0.5">
-                <span class="text-[10px] font-extrabold text-sky-800 uppercase tracking-wider block">🌾 Stok Pakan Grower / Starter</span>
-                <div class="text-sm sm:text-base font-black {{ $stokGrower < 0 ? 'text-rose-600' : 'text-sky-700' }}">
-                    {{ number_format($stokGrower, 0, ',', '.') }} kg <span class="text-xs font-bold">({{ \App\Models\Setting::formatKarungKg($stokGrower) }})</span>
-                </div>
-                <div class="text-[10px] text-slate-500 font-medium">
-                    Konsumsi: <b>{{ number_format($consGrower, 0, ',', '.') }} kg</b> • Terjual: <b>{{ number_format($soldGrowerKrg, 0, ',', '.') }} Krg</b>
-                </div>
-            </div>
-            <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xs">G</span>
-        </div>
+        @endforeach
 
         <!-- 3. Total Sisa Stok Gudang -->
         <div class="p-3.5 rounded-2xl bg-gradient-to-br from-slate-50 to-white border border-slate-200/80 shadow-xs flex items-center justify-between sm:col-span-2 lg:col-span-1">
@@ -103,7 +84,7 @@
                     {{ number_format($stokSaatIni, 0, ',', '.') }} kg <span class="text-xs font-bold">({{ \App\Models\Setting::formatKarungKg($stokSaatIni) }})</span>
                 </div>
                 <div class="text-[10px] text-slate-500 font-medium">
-                    Gabungan Pakan Layer & Pakan Grower
+                    Gabungan semua jenis pakan
                 </div>
             </div>
             <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs">Σ</span>
@@ -946,10 +927,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Jenis / Varian Pakan *</label>
                 <select name="feed_variant" id="modalPakanVariantSelect" onchange="autoFillPakanItemName()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white font-bold text-slate-800 focus:ring-2 focus:ring-maroon-800/20 focus:border-maroon-800">
-                    <option value="Pakan Layer">🌾 Pakan Layer (Ayam Petelur Dewasa)</option>
-                    <option value="Pakan Grower">🌾 Pakan Grower (Ayam Remaja)</option>
-                    <option value="Pakan Starter">🌾 Pakan Starter (Anak Ayam)</option>
-                    <option value="Pakan Finisher">🌾 Pakan Finisher</option>
+                    @foreach(\App\Services\OutboundIntegrationService::getFeedOptionNames() as $feedOpt)<option value="{{ $feedOpt }}">🌾 {{ $feedOpt }}</option>@endforeach
                     <option value="Custom">➕ Varian Pakan Baru (Input Manual)</option>
                 </select>
             </div>
@@ -959,12 +937,10 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">Nama Transaksi / Item *</label>
                 <input type="text" name="item_name" id="modalPakanItemNameInput" value="Pakan Layer" required placeholder="Contoh: Pakan Layer, Pakan Grower, Pembelian Pakan" list="pakanItemNames" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-maroon-800/20 focus:border-maroon-800 font-semibold">
                 <datalist id="pakanItemNames">
-                    <option value="Pakan Layer">
-                    <option value="Pakan Grower">
-                    <option value="Pakan Starter">
-                    <option value="Pakan Finisher">
-                    <option value="Pembelian Pakan Layer">
-                    <option value="Pembelian Pakan Grower">
+                    @foreach(\App\Services\OutboundIntegrationService::getFeedOptionNames() as $feedOpt)
+                    <option value="{{ $feedOpt }}">
+                    <option value="Pembelian {{ $feedOpt }}">
+                    @endforeach
                     <option value="Koreksi Stok Pakan">
                 </datalist>
             </div>
@@ -1073,10 +1049,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Jenis / Varian Pakan *</label>
                 <select id="editPakanGudangVariant" onchange="autoFillEditPakanGudangItemName()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white font-bold text-slate-800 focus:ring-2 focus:ring-maroon-800/20 focus:border-maroon-800">
-                    <option value="Pakan Layer">🌾 Pakan Layer (Ayam Petelur Dewasa)</option>
-                    <option value="Pakan Grower">🌾 Pakan Grower (Ayam Remaja)</option>
-                    <option value="Pakan Starter">🌾 Pakan Starter (Anak Ayam)</option>
-                    <option value="Pakan Finisher">🌾 Pakan Finisher</option>
+                    @foreach(\App\Services\OutboundIntegrationService::getFeedOptionNames() as $feedOpt)<option value="{{ $feedOpt }}">🌾 {{ $feedOpt }}</option>@endforeach
                     <option value="Custom">➕ Varian Lainnya / Custom</option>
                 </select>
             </div>
@@ -1207,9 +1180,7 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Pakan</label>
                     <select name="feed_name" id="editPakanJenis" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white font-medium">
-                        <option value="Pakan Layer">Layer</option>
-                        <option value="Pakan Grower">Grower</option>
-                        <option value="Pakan Starter">Starter</option>
+                        @foreach(\App\Services\OutboundIntegrationService::getFeedOptionNames() as $feedOpt)<option value="{{ $feedOpt }}">{{ trim(preg_replace('/^pakan\s+/i', '', $feedOpt)) }}</option>@endforeach
                     </select>
                 </div>
             </div>

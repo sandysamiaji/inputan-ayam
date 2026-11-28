@@ -25,8 +25,10 @@ class Setting extends Model
     {
         $val = static::getVal($key);
         if ($val === null || $val === '') return $default;
+        $negative = preg_match('/^\s*-/', (string) $val) === 1; // pertahankan tanda minus (koreksi boleh negatif)
         $clean = str_replace(',', '.', preg_replace('/[^0-9.,]/', '', (string)$val));
-        return is_numeric($clean) ? (float)$clean : $default;
+        if (!is_numeric($clean)) return $default;
+        return $negative ? -(float)$clean : (float)$clean;
     }
 
     /**

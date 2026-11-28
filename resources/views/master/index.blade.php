@@ -737,6 +737,13 @@
             </a>
             @endif
 
+            <a href="{{ route('master.settings') }}" class="menu" id="menu-pengaturan">
+                <div class="ico orange" style="font-size: 16px;">⚙</div>
+                <b>Sinkronisasi Data</b>
+                <p>Koreksi stok gudang telur & pakan</p>
+                <span class="arr">›</span>
+            </a>
+
             <!-- 9. Restore / Import Database Operasional Excel (NF-DAT-002) -->
             <a href="javascript:void(0)" onclick="openRestoreExcelModal()" class="menu" id="menu-restore-excel" style="border: 1.5px solid #a7f3d0; background: #f0fdf4;">
                 <div class="ico green" style="background: #dcfce7; color: #15803d; font-size: 16px;">📥</div>

@@ -27,6 +27,38 @@
         </div>
     </div>
 
+    @if(session('success'))
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800">{{ $errors->first() }}</div>
+    @endif
+
+    <!-- Tambah Obat Baru -->
+    <details class="bg-white rounded-2xl border border-slate-200 shadow-sm" {{ $errors->any() ? 'open' : '' }}>
+        <summary class="cursor-pointer px-4 py-3 text-sm font-extrabold text-maroon-800 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Jenis Obat Baru
+        </summary>
+        <form method="POST" action="{{ route('master.medicines.store') }}" class="p-4 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            @csrf
+            <input type="text" name="name" value="{{ old('name') }}" required maxlength="100" placeholder="Nama obat *" class="px-3 py-2.5 rounded-xl border border-slate-200">
+            <select name="category_key" class="px-3 py-2.5 rounded-xl border border-slate-200 bg-white">
+                @foreach($categories as $key => $cat)
+                    <option value="{{ $key }}">{{ $cat['icon'] }} {{ $cat['label'] }}</option>
+                @endforeach
+            </select>
+            <select name="unit" class="px-3 py-2.5 rounded-xl border border-slate-200 bg-white">
+                @foreach(['ml' => 'Mili Liter (ml)', 'Liter' => 'Liter', 'Botol' => 'Botol', 'Box' => 'Box', 'Dosis' => 'Dosis', 'Ampul' => 'Ampul', 'Pack' => 'Pack', 'Sachet' => 'Sachet'] as $u => $l)
+                    <option value="{{ $u }}">{{ $l }}</option>
+                @endforeach
+            </select>
+            <input type="text" name="dosage" value="{{ old('dosage') }}" placeholder="Standar dosis (opsional)" class="px-3 py-2.5 rounded-xl border border-slate-200">
+            <input type="text" name="application" value="{{ old('application') }}" placeholder="Metode aplikasi (opsional)" class="px-3 py-2.5 rounded-xl border border-slate-200">
+            <input type="text" name="indication" value="{{ old('indication') }}" placeholder="Indikasi (opsional)" class="px-3 py-2.5 rounded-xl border border-slate-200">
+            <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-maroon-800 hover:bg-maroon-900 text-white font-bold">Simpan Obat</button>
+        </form>
+    </details>
+
     <!-- Search & Category Filters -->
     <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
         <div class="relative">
@@ -58,7 +90,7 @@
                 $badgeClass = $catMeta['badge_color'] ?? 'bg-slate-100 text-slate-800';
                 $icon = $catMeta['icon'] ?? '💊';
             @endphp
-            <div class="med-card farm-card p-5 space-y-3 hover:border-maroon-200 transition-all" data-category="{{ $med['category_key'] }}" data-name="{{ strtolower($med['name']) }}" data-indication="{{ strtolower($med['indication'] ?? '') }}" data-notes="{{ strtolower($med['notes'] ?? '') }}">
+            <div class="med-card farm-card p-5 space-y-3 hover:border-maroon-200 transition-all {{ $med['is_hidden'] ? 'opacity-60' : '' }}" data-category="{{ $med['category_key'] }}" data-name="{{ strtolower($med['name']) }}" data-indication="{{ strtolower($med['indication'] ?? '') }}" data-notes="{{ strtolower($med['notes'] ?? '') }}">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
                         <div class="w-11 h-11 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-xl shrink-0">
@@ -102,8 +134,25 @@
                 </div>
 
                 <p class="text-[11px] text-slate-500 italic bg-amber-50/50 border border-amber-100/60 rounded-lg p-2 leading-relaxed">
-                    💡 {{ $med['notes'] }}
+                    💡 {{ $med['notes'] ?: '-' }}
                 </p>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <form method="POST" action="{{ route('master.medicines.toggle') }}" class="flex-1">
+                        @csrf
+                        <input type="hidden" name="name" value="{{ $med['name'] }}">
+                        <button type="submit" class="w-full py-2 rounded-xl text-xs font-bold border {{ $med['is_hidden'] ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700' }}">
+                            {{ $med['is_hidden'] ? '👁 Tampilkan di Pilihan Input' : '🙈 Sembunyikan dari Pilihan Input' }}
+                        </button>
+                    </form>
+                    @if(!empty($med['is_custom']))
+                        <form method="POST" action="{{ route('master.medicines.destroy') }}" onsubmit="return confirm('Hapus obat ini dari katalog?');">
+                            @csrf
+                            <input type="hidden" name="name" value="{{ $med['name'] }}">
+                            <button type="submit" class="px-3 py-2 rounded-xl text-xs font-bold border border-rose-200 bg-rose-50 text-rose-600">Hapus</button>
+                        </form>
+                    @endif
+                </div>
             </div>
         @endforeach
     </div>

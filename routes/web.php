@@ -152,6 +152,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/standards', [MasterController::class, 'standards'])->name('standards');
         Route::post('/standards/update', [MasterController::class, 'updateStandards'])->name('standards.update');
         Route::get('/medicines', [MasterController::class, 'medicines'])->name('medicines');
+        Route::post('/medicines/store', [MasterController::class, 'storeMedicine'])->name('medicines.store');
+        Route::post('/medicines/toggle', [MasterController::class, 'toggleMedicine'])->name('medicines.toggle');
+        Route::post('/medicines/destroy', [MasterController::class, 'destroyMedicine'])->name('medicines.destroy');
         Route::get('/settings', [MasterController::class, 'settings'])->name('settings');
         Route::post('/settings/update', [MasterController::class, 'updateSettings'])->name('settings.update');
         Route::get('/standar-produksi', [MasterController::class, 'standarProduksi'])->name('standar-produksi');

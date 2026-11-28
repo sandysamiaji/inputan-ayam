@@ -423,7 +423,57 @@ class MasterController extends Controller
      */
     private function getMedicinesList(): array
     {
-        return \App\Services\MedicineCatalogService::getAllMedicines();
+        return \App\Services\MedicineCatalogService::getAllMedicines(true, null, null, true);
+    }
+
+    public function storeMedicine(Request $request)
+    {
+        $v = $request->validate([
+            'name' => 'required|string|max:100',
+            'category_key' => 'required|string',
+            'unit' => 'required|in:ml,Liter,Botol,Box,Dosis,Ampul,Pack,Sachet',
+            'dosage' => 'nullable|string|max:150',
+            'application' => 'nullable|string|max:100',
+            'indication' => 'nullable|string|max:255',
+        ]);
+        $v['name'] = trim($v['name']);
+
+        $exists = collect(\App\Services\MedicineCatalogService::getAllMedicines(false, null, null, true))
+            ->contains(fn ($m) => strtolower(trim($m['name'])) === strtolower($v['name']));
+        if ($exists) {
+            return back()->withErrors(['name' => 'Nama obat sudah ada di katalog.'])->withInput();
+        }
+
+        $custom = \App\Services\MedicineCatalogService::getCustomRaw();
+        $custom[] = $v;
+        \App\Services\MedicineCatalogService::writeSetting('medicine_custom', $custom);
+
+        return back()->with('success', 'Obat "' . $v['name'] . '" berhasil ditambahkan.');
+    }
+
+    public function toggleMedicine(Request $request)
+    {
+        $name = trim($request->validate(['name' => 'required|string'])['name']);
+        $hidden = \App\Services\MedicineCatalogService::getHiddenNames();
+        $hiddenNow = in_array($name, $hidden, true);
+        $hidden = $hiddenNow ? array_diff($hidden, [$name]) : array_merge($hidden, [$name]);
+        \App\Services\MedicineCatalogService::writeSetting('medicine_hidden', $hidden);
+
+        return back()->with('success', $hiddenNow ? 'Obat ditampilkan kembali.' : 'Obat disembunyikan dari pilihan input.');
+    }
+
+    public function destroyMedicine(Request $request)
+    {
+        $name = $request->validate(['name' => 'required|string'])['name'];
+        $custom = array_filter(
+            \App\Services\MedicineCatalogService::getCustomRaw(),
+            fn ($m) => $m['name'] !== $name
+        );
+        // simpan hanya field input asli
+        $keep = ['name', 'category_key', 'unit', 'dosage', 'application', 'indication'];
+        \App\Services\MedicineCatalogService::writeSetting('medicine_custom', array_map(fn ($m) => array_intersect_key($m, array_flip($keep)), $custom));
+
+        return back()->with('success', 'Obat dihapus dari katalog.');
     }
 
     /**
@@ -455,6 +505,8 @@ class MasterController extends Controller
             'hd_warning' => $this->getSetting('hd_warning', '90%'),
             'hd_minimum' => $this->getSetting('hd_minimum', '88%'),
             'reject_maximum' => $this->getSetting('reject_maximum', '2%'),
+            'koreksi_stok_telur_kg' => $this->getSetting('koreksi_stok_telur_kg', '12'),
+            'koreksi_stok_pakan' => $this->getSetting('koreksi_stok_pakan', '0'),
         ];
 
         return view('master.settings', compact('settings', 'systemSettings'));
@@ -472,26 +524,9 @@ class MasterController extends Controller
             return is_numeric($clean) ? (float) $clean : $default;
         };
 
-        $isiTray = (int) $parseNum($request->input('isi_tray'), 30);
-        $beratTelur = $parseNum($request->input('berat_telur'), 0.06);
-        $beratPerKarung = $parseNum($request->input('berat_per_karung'), 50);
-        $hdTarget = $parseNum($request->input('hd_target'), 95);
-        $hdWarning = $parseNum($request->input('hd_warning'), 90);
-        $hdMinimum = $parseNum($request->input('hd_minimum'), 88);
-        $rejectMax = $parseNum($request->input('reject_maximum'), 2);
 
-        // Validasi batas logis
-        if ($isiTray < 1) $isiTray = 30;
-        if ($beratTelur <= 0) $beratTelur = 0.06;
-        if ($beratPerKarung <= 0) $beratPerKarung = 50;
-
-        $this->setSetting('isi_tray', $isiTray . ' butir');
-        $this->setSetting('berat_telur', str_replace('.', ',', (string) $beratTelur) . ' kg');
-        $this->setSetting('berat_per_karung', str_replace('.', ',', (string) $beratPerKarung) . ' kg');
-        $this->setSetting('hd_target', $hdTarget . '%');
-        $this->setSetting('hd_warning', $hdWarning . '%');
-        $this->setSetting('hd_minimum', $hdMinimum . '%');
-        $this->setSetting('reject_maximum', $rejectMax . '%');
+        $this->setSetting('koreksi_stok_telur_kg', (string) $parseNum($request->input('koreksi_stok_telur_kg'), 0));
+        $this->setSetting('koreksi_stok_pakan', (string) $parseNum($request->input('koreksi_stok_pakan'), 0));
 
         if ($request->input('from_section') === 'pengaturan') {
             return redirect('/master?section=pengaturan#card-pengaturan')->with('success', 'Parameter Pengaturan Sistem berhasil diperbarui!');

@@ -85,176 +85,6 @@
     </div>
     @endif
 
-    <!-- ========================================================================= -->
-    <!-- 1. INVENTARIS & KATALOG STOK REAL-TIME (Sinkron dengan /input) -->
-    <!-- ========================================================================= -->
-    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <!-- Header Section Inventaris -->
-        <div class="p-4 sm:p-5 border-b border-slate-100 bg-gradient-to-r from-purple-50/50 via-white to-rose-50/30 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-sm font-bold shadow-sm">
-                        📦
-                    </span>
-                    <div>
-                        <h2 class="text-sm sm:text-base font-extrabold text-slate-800">
-                            Inventaris & Stok Real-Time
-                        </h2>
-                        <p class="text-[11px] text-slate-400">
-                            Data stok tersinkronisasi otomatis dengan pemakaian kandang di menu <b>Input Medis</b>
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Ringkasan Status Stok Badge -->
-            <div class="flex items-center gap-2 text-[11px] font-bold">
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    {{ $inventorySummary['safe_count'] }} Aman
-                </span>
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                    {{ $inventorySummary['low_count'] }} Menipis
-                </span>
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200/80">
-                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                    {{ $inventorySummary['empty_count'] }} Habis
-                </span>
-            </div>
-        </div>
-
-        <!-- Filter Kategori & Pencarian Stok Cepat -->
-        <div class="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <!-- Search Input Realtime -->
-            <div class="relative flex-1 max-w-sm">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input 
-                    type="text" 
-                    id="stockSearchInput" 
-                    oninput="filterLiveInventory()" 
-                    placeholder="Cari obat di inventaris (cth: Vermixon, ND Lasota)..." 
-                    class="w-full pl-9 pr-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 shadow-sm"
-                >
-            </div>
-
-            <!-- Category Pills Horizontal Scroll -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-thin">
-                <button type="button" onclick="setInventoryCategoryFilter('all', this)" class="inv-cat-pill active px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-purple-700 text-white shadow-sm">
-                    Semua ({{ count($medicines) }})
-                </button>
-                <button type="button" onclick="setInventoryCategoryFilter('obat_cacing', this)" class="inv-cat-pill px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
-                    🪱 Cacing
-                </button>
-                <button type="button" onclick="setInventoryCategoryFilter('antibiotik', this)" class="inv-cat-pill px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
-                    💊 Antibiotik
-                </button>
-                <button type="button" onclick="setInventoryCategoryFilter('antikoksidia', this)" class="inv-cat-pill px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
-                    🩸 Antikoksidia
-                </button>
-                <button type="button" onclick="setInventoryCategoryFilter('vitamin', this)" class="inv-cat-pill px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
-                    🍊 Vitamin
-                </button>
-                <button type="button" onclick="setInventoryCategoryFilter('vaksin', this)" class="inv-cat-pill px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
-                    💉 Vaksin
-                </button>
-                <button type="button" onclick="setInventoryCategoryFilter('mineral', this)" class="inv-cat-pill px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
-                    🧱 Mineral
-                </button>
-                <button type="button" onclick="setInventoryCategoryFilter('disinfektan', this)" class="inv-cat-pill px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
-                    🧪 Disinfektan
-                </button>
-            </div>
-        </div>
-
-        <!-- Grid Produk Inventaris Real-Time -->
-        <div class="p-4 sm:p-5">
-            <div id="inventoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                @foreach($medicines as $med)
-                    @php
-                        $badgeStyle = 'bg-slate-100 text-slate-700';
-                        if ($med['category_key'] === 'obat_cacing') $badgeStyle = 'bg-amber-100 text-amber-800 border-amber-200';
-                        elseif ($med['category_key'] === 'antibiotik') $badgeStyle = 'bg-rose-100 text-rose-800 border-rose-200';
-                        elseif ($med['category_key'] === 'antikoksidia') $badgeStyle = 'bg-red-100 text-red-800 border-red-200';
-                        elseif ($med['category_key'] === 'vitamin') $badgeStyle = 'bg-emerald-100 text-emerald-800 border-emerald-200';
-                        elseif ($med['category_key'] === 'vaksin') $badgeStyle = 'bg-purple-100 text-purple-800 border-purple-200';
-                        elseif ($med['category_key'] === 'mineral') $badgeStyle = 'bg-sky-100 text-sky-800 border-sky-200';
-                        elseif ($med['category_key'] === 'disinfektan') $badgeStyle = 'bg-cyan-100 text-cyan-800 border-cyan-200';
-                    @endphp
-                    <div class="inventory-card bg-white rounded-2xl border border-slate-200/90 hover:border-purple-300 p-3.5 transition-all hover:shadow-md flex flex-col justify-between"
-                         data-category="{{ $med['category_key'] }}"
-                         data-name="{{ strtolower($med['name']) }}">
-                        
-                        <div>
-                            <!-- Header Item: Kategori & Status Badge -->
-                            <div class="flex items-center justify-between gap-1.5 mb-2">
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border {{ $badgeStyle }} truncate max-w-[170px]">
-                                    {{ $med['category'] }}
-                                </span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border {{ $med['status_color'] }} shrink-0">
-                                    {{ $med['status_label'] }}
-                                </span>
-                            </div>
-
-                            <!-- Nama Produk -->
-                            <h3 class="font-extrabold text-slate-800 text-xs sm:text-sm line-clamp-1 mb-1" title="{{ $med['name'] }}">
-                                {{ $med['name'] }}
-                            </h3>
-
-                            <!-- Indikasi Singkat -->
-                            <p class="text-[10.5px] text-slate-400 line-clamp-1 mb-3" title="{{ $med['indication'] ?? '' }}">
-                                {{ $med['indication'] ?? ($med['dosage'] ?? 'SOP Medis Nochi Farm') }}
-                            </p>
-                        </div>
-
-                        <!-- Kotak Rincian Stok: Masuk, Keluar, Sisa -->
-                        <div>
-                            <div class="bg-slate-50/80 rounded-xl p-2.5 border border-slate-100/90 mb-2.5">
-                                <div class="grid grid-cols-3 gap-1 text-center">
-                                    <div class="border-r border-slate-200/70 pr-1">
-                                        <span class="text-[9px] font-bold text-slate-400 uppercase block">Masuk</span>
-                                        <b class="text-[11px] font-bold text-slate-700">{{ number_format($med['total_masuk'], 1, ',', '.') }}</b>
-                                    </div>
-                                    <div class="border-r border-slate-200/70 px-1">
-                                        <span class="text-[9px] font-bold text-rose-500 uppercase block">Dipakai</span>
-                                        <b class="text-[11px] font-bold text-rose-600">{{ number_format($med['total_keluar'], 1, ',', '.') }}</b>
-                                    </div>
-                                    <div class="pl-1">
-                                        <span class="text-[9px] font-extrabold text-emerald-600 uppercase block">Sisa Stok</span>
-                                        <b class="text-xs font-black {{ $med['stock'] <= 0 ? 'text-rose-600' : 'text-emerald-700' }}">
-                                            {{ number_format($med['stock'], 1, ',', '.') }} <span class="text-[9px] font-semibold text-slate-400">{{ $med['unit'] }}</span>
-                                        </b>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Tombol Aksi Cepat: Pakai Kandang atau Tambah Stok Masuk -->
-                            <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-100 text-[10.5px]">
-                                <button type="button" 
-                                    onclick="openInputObatForProduct('{{ addslashes($med['name']) }}', 'keluar')"
-                                    class="py-1.5 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200/70 text-center transition-all flex items-center justify-center gap-1">
-                                    <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
-                                    <span>Pakai</span>
-                                </button>
-                                <button type="button" 
-                                    onclick="openInputObatForProduct('{{ addslashes($med['name']) }}', 'masuk')"
-                                    class="py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-200/70 text-center transition-all flex items-center justify-center gap-1">
-                                    <i data-lucide="plus" class="w-3 h-3"></i>
-                                    <span>Restok</span>
-                                </button>
-                            </div>
-                        </div>
-
-                    </div>
-                @endforeach
-            </div>
-
-            <!-- Pesan jika hasil pencarian kosong -->
-            <div id="noInventoryMatch" class="hidden py-8 text-center">
-                <p class="text-xs text-slate-400 font-medium">Tidak ada produk yang cocok dengan pencarian inventaris.</p>
-            </div>
-        </div>
-    </div>
 
     <!-- ========================================================================= -->
     <!-- 2. RIWAYAT TRANSAKSI & PEMAKAIAN KANDANG -->
@@ -639,8 +469,6 @@
                         <option value="ml" selected>Mili Liter (ml)</option>
                         <option value="Botol">Botol</option>
                         <option value="Box">Box</option>
-                        <option value="Kg">Kg</option>
-                        <option value="Gram">Gram</option>
                         <option value="Liter">Liter</option>
                         <option value="Dosis">Dosis</option>
                         <option value="Ampul">Ampul</option>
@@ -897,8 +725,6 @@
                         <option value="ml">Mili Liter (ml)</option>
                         <option value="Botol">Botol</option>
                         <option value="Box">Box</option>
-                        <option value="Kg">Kg</option>
-                        <option value="Gram">Gram</option>
                         <option value="Liter">Liter</option>
                         <option value="Dosis">Dosis</option>
                         <option value="Ampul">Ampul</option>

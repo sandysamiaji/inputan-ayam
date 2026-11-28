@@ -86,6 +86,62 @@ class MedicineCatalogService
      */
     public static function getBaseMedicines(): array
     {
+        return array_merge(self::getCoreMedicines(), self::getCustomMedicines());
+    }
+
+    private static function readSetting(string $key): array
+    {
+        try {
+            $v = \Illuminate\Support\Facades\DB::table('settings')->where('key', $key)->value('value');
+            return $v ? (json_decode($v, true) ?: []) : [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    public static function writeSetting(string $key, array $value): void
+    {
+        \App\Models\Setting::updateOrCreate(['key' => $key], ['value' => json_encode(array_values($value))]);
+    }
+
+    /** Nama obat yang disembunyikan dari pilihan input (diatur di Master). */
+    public static function getHiddenNames(): array
+    {
+        return self::readSetting('medicine_hidden');
+    }
+
+    public static function getCustomRaw(): array
+    {
+        return self::readSetting('medicine_custom');
+    }
+
+    /** Obat tambahan buatan user dari Master (id mulai 1001). */
+    public static function getCustomMedicines(): array
+    {
+        $cats = self::getCategories();
+        $out = [];
+        foreach (self::getCustomRaw() as $i => $c) {
+            $key = isset($cats[$c['category_key'] ?? '']) ? $c['category_key'] : 'obat';
+            $out[] = [
+                'id' => 1001 + $i,
+                'name' => $c['name'],
+                'category_key' => $key,
+                'category' => $cats[$key]['label'],
+                'stock' => 0,
+                'unit' => $c['unit'] ?? 'ml',
+                'dosage' => $c['dosage'] ?: 'Sesuai anjuran',
+                'application' => $c['application'] ?: 'Air minum',
+                'schedule' => $c['schedule'] ?: 'Sesuai anjuran',
+                'indication' => $c['indication'] ?? '',
+                'notes' => $c['notes'] ?? '',
+                'is_custom' => true,
+            ];
+        }
+        return $out;
+    }
+
+    private static function getCoreMedicines(): array
+    {
         return [
             // =========================================================================
             // 1. OBAT CACING (ANTHELMINTIK)
@@ -122,7 +178,7 @@ class MedicineCatalogService
                 'category_key' => 'obat_cacing',
                 'category' => 'Obat Cacing (Anthelmintik)',
                 'stock' => 5,
-                'unit' => 'Gram',
+                'unit' => 'ml',
                 'dosage' => '1 g / 2 L air minum (25–30 mg/kg BB)',
                 'application' => 'Air minum pagi',
                 'schedule' => '1 hari pemberian, ulangi setelah 3 minggu',
@@ -376,7 +432,7 @@ class MedicineCatalogService
                 'category_key' => 'mineral',
                 'category' => 'Mineral & Premix Layer',
                 'stock' => 25,
-                'unit' => 'Kg',
+                'unit' => 'Liter',
                 'dosage' => '2 kg per 100 kg pakan (2%)',
                 'application' => 'Campur pakan kering',
                 'schedule' => 'Setiap hari selama fase bertelur',
@@ -389,7 +445,7 @@ class MedicineCatalogService
                 'category_key' => 'mineral',
                 'category' => 'Mineral & Premix Layer',
                 'stock' => 30,
-                'unit' => 'Kg',
+                'unit' => 'Liter',
                 'dosage' => '1–2 kg / 100 kg pakan',
                 'application' => 'Campur pakan sore hari',
                 'schedule' => 'Sore hari saat proses kalsifikasi kerabang telur',
@@ -402,7 +458,7 @@ class MedicineCatalogService
                 'category_key' => 'mineral',
                 'category' => 'Mineral & Premix Layer',
                 'stock' => 20,
-                'unit' => 'Kg',
+                'unit' => 'Liter',
                 'dosage' => '1 kg / 100 kg pakan',
                 'application' => 'Campur pakan kering',
                 'schedule' => 'Setiap pencampuran pakan mandiri (self-mixing)',
@@ -574,7 +630,18 @@ class MedicineCatalogService
     /**
      * Dapatkan Katalog Lengkap dengan Sinkronisasi Stok Real-time (Masuk, Terpakai, Sisa)
      */
-    public static function getAllMedicines(bool $withLiveStock = true, $startDate = null, $endDate = null): array
+    public static function getAllMedicines(bool $withLiveStock = true, $startDate = null, $endDate = null, bool $includeHidden = false): array
+    {
+        $hidden = array_map(fn ($n) => strtolower(trim($n)), self::getHiddenNames());
+        $all = array_map(function ($m) use ($hidden) {
+            $m['is_hidden'] = in_array(strtolower(trim($m['name'])), $hidden, true);
+            return $m;
+        }, self::computeAllMedicines($withLiveStock, $startDate, $endDate));
+
+        return $includeHidden ? $all : array_values(array_filter($all, fn ($m) => !$m['is_hidden']));
+    }
+
+    private static function computeAllMedicines(bool $withLiveStock, $startDate, $endDate): array
     {
         if ($withLiveStock) {
             self::ensureInitialStock();
@@ -918,7 +985,7 @@ class MedicineCatalogService
      */
     public static function findMedicineByName(string $name): ?array
     {
-        $all = self::getAllMedicines(true);
+        $all = self::getAllMedicines(true, null, null, true);
         $norm = strtolower(trim($name));
         foreach ($all as $med) {
             if (strtolower(trim($med['name'])) === $norm) {

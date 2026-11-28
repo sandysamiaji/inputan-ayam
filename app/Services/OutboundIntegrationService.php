@@ -66,6 +66,9 @@ class OutboundIntegrationService
 
         $totalBrokenEggs = 0;
         $totalBrokenKgFromEggs = 0.0;
+        // Telur pecah hanya mengurangi stok sampai tanggal ini (angka lama); setelahnya hanya info.
+        $deductBrokenKg = 0.0;
+        $brokenCutoff = "2026-11-27";
 
         foreach ($eggProductions as $ep) {
             $bEggs = (int) $ep->broken_eggs;
@@ -75,6 +78,7 @@ class OutboundIntegrationService
                 // berdasarkan umur minggu ayam pada tanggal produksi tersebut
                 $targetWeightKg = \App\Services\ProductionStandardService::getTargetEggWeightKgForCoop($ep->coop, $ep->date);
                 $totalBrokenKgFromEggs += ($bEggs * $targetWeightKg);
+                if (\Carbon\Carbon::parse($ep->date)->toDateString() <= $brokenCutoff) $deductBrokenKg += ($bEggs * $targetWeightKg);
             }
         }
 
@@ -92,6 +96,7 @@ class OutboundIntegrationService
                 $totalBrokenEggs += $qty;
                 $targetWeightKg = \App\Services\ProductionStandardService::getTargetEggWeightKgForCoop(null, $fsb->date);
                 $totalBrokenKgFromEggs += ($qty * $targetWeightKg);
+                if (\Carbon\Carbon::parse($fsb->date)->toDateString() <= $brokenCutoff) $deductBrokenKg += ($qty * $targetWeightKg);
             }
         }
 
@@ -136,6 +141,8 @@ class OutboundIntegrationService
         // Total telur masuk bersih (10 kg = 1 Peti, Peti bilangan bulat)
         $rawMasukPeti = (float) ($totalProducedCrates + $farmStockMasukPeti);
         $rawMasukKg = (float) ($totalProducedWeightKg + $farmStockMasukKg);
+        // Koreksi sinkron gudang (Master > Pengaturan), hanya untuk stok keseluruhan (bukan per periode)
+        if (!($startDate && $endDate)) $rawMasukKg += \App\Models\Setting::getFloat('koreksi_stok_telur_kg', 12.0);
         if ($rawMasukKg >= 10) {
             $extraMasukPeti = (int) floor($rawMasukKg / 10);
             $totalMasukPeti = (int) round($rawMasukPeti + $extraMasukPeti);
@@ -147,8 +154,8 @@ class OutboundIntegrationService
 
         // Total telur keluar bersih (10 kg = 1 Peti, Peti bilangan bulat)
         // Menggabungkan Penjualan + Telur Rusak
-        $rawKeluarPeti = (float) ($petiSold + $totalBrokenPeti);
-        $rawKeluarKg = (float) ($kgSold + $totalBrokenKg);
+        $rawKeluarPeti = (float) ($petiSold + $manualKeluarPeti);
+        $rawKeluarKg = (float) ($kgSold + $manualKeluarKg + round($deductBrokenKg, 1));
         if ($rawKeluarKg >= 10) {
             $extraKeluarPeti = (int) floor($rawKeluarKg / 10);
             $totalKeluarPeti = (int) round($rawKeluarPeti + $extraKeluarPeti);
@@ -252,6 +259,8 @@ class OutboundIntegrationService
             $stockMasukQuery->whereBetween('date', [$startDate, $endDate]);
         }
         $purchasedKg = (float) $stockMasukQuery->get()->sum($convertStockToKg);
+        // Koreksi sinkron gudang (Master > Pengaturan), hanya stok keseluruhan
+        if (!($startDate && $endDate)) $purchasedKg += \App\Models\Setting::getFloat('koreksi_stok_pakan', 0.0);
         $purchasedKarung = round($purchasedKg / $kgPerKarung, 1);
 
         // 4. Mutasi manual keluar di FarmStock jika ada

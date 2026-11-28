@@ -792,7 +792,6 @@
                 </div>
 
                 @php
-                @php
                     $feedSummaryInput = \App\Services\OutboundIntegrationService::getFeedOutboundSummary();
                 @endphp
                 <div class="sync green" style="background:#ecfff8; border-color:#a7f3d0; padding:10px; border-radius:10px;">

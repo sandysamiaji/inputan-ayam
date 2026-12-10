@@ -178,6 +178,11 @@ class ProductionStandardService
         $today = \Carbon\Carbon::today();
 
         // Setiap blok kandang yang tergabung dalam klotter WAJIB mengikuti umur klotternya
+        if ($coop->flock && $coop->flock->start_date) {
+            // Umur dihitung langsung dari tanggal masuk kloter s/d tanggal referensi (tidak bergantung "hari ini")
+            $weeks = (int) floor($coop->flock->start_date->copy()->startOfDay()->diffInDays($refDate, false) / 7);
+            return max(1, (int) $coop->flock->initial_age_weeks + $weeks);
+        }
         if ($coop->flock) {
             $baseAge = (int) $coop->flock->current_age_weeks;
         } else {

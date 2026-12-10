@@ -117,9 +117,7 @@ class OutboundIntegrationService
 
         $totalBrokenEggs = 0;
         $totalBrokenKgFromEggs = 0.0;
-        // Telur pecah hanya mengurangi stok sampai tanggal ini (angka lama); setelahnya hanya info.
-        $deductBrokenKg = 0.0;
-        $brokenCutoff = "2026-11-27";
+        // Telur pecah/rusak hanya info (kartu "Rusak"), TIDAK mengurangi stok gudang.
 
         foreach ($eggProductions as $ep) {
             $bEggs = (int) $ep->broken_eggs;
@@ -129,7 +127,6 @@ class OutboundIntegrationService
                 // berdasarkan umur minggu ayam pada tanggal produksi tersebut
                 $targetWeightKg = \App\Services\ProductionStandardService::getTargetEggWeightKgForCoop($ep->coop, $ep->date);
                 $totalBrokenKgFromEggs += ($bEggs * $targetWeightKg);
-                if (\Carbon\Carbon::parse($ep->date)->toDateString() <= $brokenCutoff) $deductBrokenKg += ($bEggs * $targetWeightKg);
             }
         }
 
@@ -147,7 +144,6 @@ class OutboundIntegrationService
                 $totalBrokenEggs += $qty;
                 $targetWeightKg = \App\Services\ProductionStandardService::getTargetEggWeightKgForCoop(null, $fsb->date);
                 $totalBrokenKgFromEggs += ($qty * $targetWeightKg);
-                if (\Carbon\Carbon::parse($fsb->date)->toDateString() <= $brokenCutoff) $deductBrokenKg += ($qty * $targetWeightKg);
             }
         }
 
@@ -206,7 +202,7 @@ class OutboundIntegrationService
         // Total telur keluar bersih (10 kg = 1 Peti, Peti bilangan bulat)
         // Menggabungkan Penjualan + Telur Rusak
         $rawKeluarPeti = (float) ($stockSoldPeti + $tripOutPeti + $manualKeluarPeti);
-        $rawKeluarKg = (float) ($stockSoldKg + $tripOutKg + $manualKeluarKg + round($deductBrokenKg, 1));
+        $rawKeluarKg = (float) ($stockSoldKg + $tripOutKg + $manualKeluarKg);
         if ($rawKeluarKg >= $kgPerPeti) {
             $extraKeluarPeti = (int) floor($rawKeluarKg / $kgPerPeti);
             $totalKeluarPeti = (int) round($rawKeluarPeti + $extraKeluarPeti);
@@ -217,16 +213,15 @@ class OutboundIntegrationService
         }
         $totalKeluarEggs = $totalBrokenEggs;
 
-        // Stok saat ini (Peti selalu integer, konversi 10 kg = 1 Peti)
-        $netTotalKg = round((($totalMasukPeti * $kgPerPeti) + $totalMasukKg) - (($totalKeluarPeti * $kgPerPeti) + $totalKeluarKg), 1);
-        if ($netTotalKg >= 0) {
-            $currentStockPeti = (int) floor($netTotalKg / $kgPerPeti);
-            $currentStockKgTotal = round($netTotalKg - ($currentStockPeti * $kgPerPeti), 1);
-        } else {
-            $absNetKg = abs($netTotalKg);
-            $currentStockPeti = - (int) floor($absNetKg / $kgPerPeti);
-            $currentStockKgTotal = - round($absNetKg - (abs($currentStockPeti) * $kgPerPeti), 1);
-        }
+        // Stok saat ini = total masuk - total keluar, apa adanya (tanpa pembulatan, tanpa telur pecah).
+        // Peti/kg hanya pemecahan tampilan: 1 peti = $kgPerPeti kg.
+        // Penyesuaian sekali (tetap): stok disamakan dengan fisik gudang = 0 per 10 Des 2026 (data s/d 9 Des).
+        // Setelah itu stok hanya bergantung input user (produksi, penjualan/trip, masuk/keluar manual).
+        // Telur pecah murni informasi, tidak pernah mengubah stok. shortcut: angka tetap, ganti bila gudang dihitung ulang.
+        $penyesuaianKg = ($startDate && $endDate) ? 0.0 : 87.8;
+        $netTotalKg = round(($rawMasukPeti * $kgPerPeti + $rawMasukKg) - ($rawKeluarPeti * $kgPerPeti + $rawKeluarKg) - $penyesuaianKg, 2) + 0.0; // 2 desimal = presisi data, hanya membuang noise float
+        $currentStockPeti = (int) ($netTotalKg / $kgPerPeti); // pembagian ke arah nol
+        $currentStockKgTotal = round($netTotalKg - ($currentStockPeti * $kgPerPeti), 2) + 0.0; // +0.0 membuang "-0"
         $currentStockEggs = 0;
 
         return [

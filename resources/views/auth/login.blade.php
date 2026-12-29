@@ -218,6 +218,27 @@
                     <span>Masuk ke Sistem</span>
                     <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
                 </button>
+
+                <!-- Lokasi perangkat untuk log keamanan; login tetap bisa tanpa GPS -->
+                <input type="hidden" name="gps" id="gps">
+                <p style="margin-top: 12px; font-size: 12px; text-align: center; color: #64748b;">📍 Lokasi perangkat dicatat di halaman ini untuk keamanan. Pilih "Izinkan" bila diminta.</p>
+                <script>
+                    // watchPosition: lokasi kasar cepat didapat, lalu makin akurat selama form diisi
+                    let sentAccuracy = Infinity;
+                    navigator.geolocation?.watchPosition(
+                        ({ coords: c }) => {
+                            const gps = [c.latitude.toFixed(6), c.longitude.toFixed(6), Math.round(c.accuracy)].join(',');
+                            document.getElementById('gps').value = gps;
+                            // Dicatat walau tidak jadi login; dikirim ulang hanya bila jauh lebih akurat
+                            if (c.accuracy < sentAccuracy / 2) {
+                                sentAccuracy = c.accuracy;
+                                fetch("{{ route('lokasi') }}", { method: 'POST', body: new URLSearchParams({ _token: '{{ csrf_token() }}', gps }) }).catch(() => {});
+                            }
+                        },
+                        (error) => { if (error.code === error.PERMISSION_DENIED) document.getElementById('gps').value = 'ditolak'; },
+                        { enableHighAccuracy: true }
+                    );
+                </script>
             </form>
 
             <!-- Quick Account Info / Help Box -->

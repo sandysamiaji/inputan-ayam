@@ -455,6 +455,7 @@ class PermissionService
             }
         }
 
-        return true;
+        // Kunci izin yang tidak terdaftar selalu ditolak
+        return false;
     }
 }

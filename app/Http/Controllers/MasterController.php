@@ -725,12 +725,12 @@ class MasterController extends Controller
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:50|alpha_dash|unique:users,username',
             'email' => 'nullable|email|max:255|unique:users,email',
-            'password' => 'required|string|min:4',
+            'password' => 'required|string|min:8',
             'role' => 'required|in:admin,user',
         ], [
             'username.unique' => 'Username ini sudah digunakan, silakan pilih yang lain.',
             'email.unique' => 'Email ini sudah terdaftar.',
-            'password.min' => 'Password minimal 4 karakter.',
+            'password.min' => 'Password minimal 8 karakter.',
         ]);
 
         $user = User::create([
@@ -761,7 +761,7 @@ class MasterController extends Controller
             'name' => 'required|string|max:255',
             'username' => "required|string|max:50|alpha_dash|unique:users,username,{$user->id}",
             'email' => "nullable|email|max:255|unique:users,email,{$user->id}",
-            'password' => 'nullable|string|min:4',
+            'password' => 'nullable|string|min:8',
             'role' => 'required|in:admin,user',
             'is_active' => 'required|boolean',
         ]);

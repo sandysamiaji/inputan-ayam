@@ -26,6 +26,19 @@ class AuditService
     public static bool $isRestoring = false;
 
     /**
+     * Buang hash password dan token, termasuk di dalam changes old/new.
+     */
+    public static function withoutSecrets(mixed $data): mixed
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        unset($data['password'], $data['remember_token']);
+
+        return array_map([self::class, 'withoutSecrets'], $data);
+    }
+
+    /**
      * Catat aktivitas audit secara umum
      */
     public static function log(
@@ -40,6 +53,8 @@ class AuditService
         try {
             AuditLog::ensureTableExists();
 
+            $originalData = self::withoutSecrets($originalData);
+            $changes = self::withoutSecrets($changes);
             $user = $user ?? Auth::user();
             $ip = Request::ip() ?? '127.0.0.1';
             $userAgent = Request::userAgent() ?? 'System';
@@ -285,6 +300,10 @@ class AuditService
             return ['success' => false, 'message' => 'Tipe model data tidak dikenali atau tabel asal sudah tidak tersedia.'];
         }
 
+        if ($modelClass === User::class && $actor->role !== 'admin') {
+            return ['success' => false, 'message' => 'Akses Ditolak: Akun hanya dapat dipulihkan oleh Administrator.'];
+        }
+
         if (empty($snapshot) || !is_array($snapshot)) {
             return ['success' => false, 'message' => 'Snapshot data asli kosong sehingga tidak dapat direkonstruksi.'];
         }
@@ -295,6 +314,10 @@ class AuditService
             // Bersihkan kolom yang tidak perlu di-insert secara manual
             $attributes = $snapshot;
             unset($attributes['created_at'], $attributes['updated_at']);
+            if ($modelClass === User::class) {
+                // Snapshot tidak menyimpan password: admin menetapkan yang baru lewat Hak Akses
+                $attributes['password'] ??= \Illuminate\Support\Str::random(40);
+            }
 
             // Jika primary key belum terisi oleh baris baru, coba pertahankan ID aslinya
             $originalId = $auditLog->model_id;

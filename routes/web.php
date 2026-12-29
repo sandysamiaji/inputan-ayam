@@ -19,7 +19,7 @@ use App\Http\Controllers\AuditController;
 // Autentikasi Publik (Tema Merah Marun Putih)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.post');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -74,20 +74,21 @@ Route::middleware(['auth'])->group(function () {
             ->name('karantina')
             ->middleware('permission:warehouse_click_quarantine');
         Route::get('/mortalitas', [WarehouseController::class, 'karantina'])
-            ->name('mortalitas');
+            ->name('mortalitas')
+            ->middleware('permission:dash_card_mortality_click');
 
         Route::post('/store', [WarehouseController::class, 'store'])
             ->name('store')
-            ->middleware('permission:feature_warehouse_manage');
+            ->middleware('permission:warehouse_btn_add');
         Route::put('/{id}/update', [WarehouseController::class, 'update'])
             ->name('update')
-            ->middleware('permission:feature_warehouse_manage');
+            ->middleware('permission:warehouse_btn_manage');
         Route::patch('/{id}/toggle-status', [WarehouseController::class, 'toggleStatus'])
             ->name('toggle-status')
-            ->middleware('permission:feature_warehouse_manage');
+            ->middleware('permission:warehouse_btn_manage');
         Route::delete('/{id}/destroy', [WarehouseController::class, 'destroy'])
             ->name('destroy')
-            ->middleware('permission:feature_warehouse_manage');
+            ->middleware('permission:warehouse_btn_manage');
     });
 
     // 4. Modul Rekap Data (Reporting & Analytics)
@@ -200,17 +201,4 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/logout', [ProfileController::class, 'logout'])->name('logout');
     });
 
-});
-
-// Route bantuan utilitas
-Route::get('/clear-cache', function() {
-    \Illuminate\Support\Facades\Artisan::call('view:clear');
-    \Illuminate\Support\Facades\Artisan::call('cache:clear');
-    \Illuminate\Support\Facades\Artisan::call('config:clear');
-    return 'Cache cleared!';
-});
-
-Route::get('/seed-standards', function() { 
-    \Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'WeeklyStandardSeeder']); 
-    return 'Data standar berhasil dimasukkan ke database! Silakan kembali ke halaman sebelumnya dan refresh.'; 
 });

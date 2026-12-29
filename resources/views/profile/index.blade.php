@@ -153,12 +153,12 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Password Baru *</label>
-                <input type="password" name="password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-maroon-800/20 focus:border-maroon-800">
+                <input type="password" name="password" required minlength="8" placeholder="Minimal 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-maroon-800/20 focus:border-maroon-800">
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Konfirmasi Password Baru *</label>
-                <input type="password" name="password_confirmation" required minlength="6" placeholder="Ulangi password baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-maroon-800/20 focus:border-maroon-800">
+                <input type="password" name="password_confirmation" required minlength="8" placeholder="Ulangi password baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-maroon-800/20 focus:border-maroon-800">
             </div>
 
             <div class="pt-2">
